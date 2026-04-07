@@ -1,7 +1,7 @@
 <?php
 /**
  * dashboard_siswa.php - Dashboard Siswa PREMIUM
- * Dengan efek Glassmorphism, Chart.js, Animasi
+ * Dengan PRG Pattern untuk mencegah duplikasi saat refresh
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -16,21 +16,14 @@ $security = new Security($db);
 $success = '';
 $error = '';
 
-// Get siswa info
-$stmt = $db->prepare("SELECT * FROM siswa WHERE nis = ?");
-$stmt->execute([$nis]);
-$siswa = $stmt->fetch();
-
-// Get kategori list
-$kategori_list = $db->query("SELECT * FROM kategori ORDER BY id_kategori")->fetchAll();
-
-// Proses tambah pengaduan
+// ==============================================
+// PROSES TAMBAH PENGADUAN - DENGAN PRG PATTERN
+// ==============================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'tambah_pengaduan') {
     try {
         Security::verifyCSRFToken($_POST['csrf_token'] ?? '');
         $security->checkRateLimit($nis);
         
-        $id_pelaporan = time() . rand(100, 999);
         $id_kategori = (int)$_POST['id_kategori'];
         $lokasi = Security::sanitize($_POST['lokasi']);
         $ket = Security::sanitize($_POST['ket']);
@@ -52,19 +45,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             }
         }
         
+        // Insert ke database
         $stmt = $db->prepare("
-            INSERT INTO aspirasi (id_pelaporan, nis, id_kategori, lokasi, ket, foto) 
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO aspirasi (nis, id_kategori, lokasi, ket, foto, status, created_at) 
+            VALUES (?, ?, ?, ?, ?, 'Menunggu', NOW())
         ");
-        $stmt->execute([$id_pelaporan, $nis, $id_kategori, $lokasi, $ket, $foto_path]);
+        $stmt->execute([$nis, $id_kategori, $lokasi, $ket, $foto_path]);
         
-        $security->logActivity('siswa', $nis, 'TAMBAH_ASPIRASI', "ID Pelaporan: $id_pelaporan");
-        $success = 'Pengaduan berhasil dikirim!';
+        $last_id = $db->lastInsertId();
+        $security->logActivity('siswa', $nis, 'TAMBAH_ASPIRASI', "ID: $last_id");
+        
+        // ==============================================
+        // PRG PATTERN: Set session success & redirect
+        // ==============================================
+        $_SESSION['form_success'] = 'Pengaduan berhasil dikirim!';
+        $_SESSION['form_success_id'] = $last_id;
+        
+        // Redirect ke halaman yang sama untuk mencegah duplikasi saat refresh
+        header('Location: ' . $_SERVER['PHP_SELF']);
+        exit();
         
     } catch (Exception $e) {
-        $error = $e->getMessage();
+        $_SESSION['form_error'] = $e->getMessage();
+        header('Location: ' . $_SERVER['PHP_SELF']);
+        exit();
     }
 }
+
+// ==============================================
+// TAMPILKAN PESAN DARI SESSION (PRG Pattern)
+// ==============================================
+if (isset($_SESSION['form_success'])) {
+    $success = $_SESSION['form_success'];
+    unset($_SESSION['form_success']);
+    unset($_SESSION['form_success_id']);
+}
+if (isset($_SESSION['form_error'])) {
+    $error = $_SESSION['form_error'];
+    unset($_SESSION['form_error']);
+}
+
+// Get siswa info
+$stmt = $db->prepare("SELECT * FROM siswa WHERE nis = ?");
+$stmt->execute([$nis]);
+$siswa = $stmt->fetch();
+
+// Get kategori list
+$kategori_list = $db->query("SELECT * FROM kategori ORDER BY id_kategori")->fetchAll();
 
 // Ambil data aspirasi user
 $stmt = $db->prepare("
@@ -192,6 +219,24 @@ $csrf_token = Security::generateCSRFToken();
         .animate-fadeUp {
             animation: fadeUp 0.5s ease-out forwards;
         }
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .toast-success {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+        .toast-error {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+        }
     </style>
 </head>
 <body class="relative">
@@ -294,7 +339,7 @@ $csrf_token = Security::generateCSRFToken();
                                             </span>
                                         </div>
                                         <div class="text-xs text-gray-500 mb-1">
-                                            <i class="fas fa-barcode"></i> ID Laporan: #<?= $aspirasi['id_pelaporan'] ?>
+                                            <i class="fas fa-barcode"></i> ID Laporan: #<?= $aspirasi['id_aspirasi'] ?>
                                         </div>
                                         <?php if ($aspirasi['lokasi']): ?>
                                             <div class="text-xs text-gray-400 mb-1">
@@ -337,19 +382,7 @@ $csrf_token = Security::generateCSRFToken();
                 <button onclick="closeModal('tambahModal')" class="text-gray-400 hover:text-white text-2xl">&times;</button>
             </div>
             
-            <?php if ($error): ?>
-                <div class="mb-4 p-3 rounded-lg bg-red-500/20 border border-red-500/50 text-red-300 text-sm">
-                    <i class="fas fa-exclamation-circle mr-2"></i> <?= htmlspecialchars($error) ?>
-                </div>
-            <?php endif; ?>
-            
-            <?php if ($success): ?>
-                <div class="mb-4 p-3 rounded-lg bg-green-500/20 border border-green-500/50 text-green-300 text-sm">
-                    <i class="fas fa-check-circle mr-2"></i> <?= htmlspecialchars($success) ?>
-                </div>
-            <?php endif; ?>
-            
-            <form method="POST" enctype="multipart/form-data">
+            <form method="POST" enctype="multipart/form-data" onsubmit="return validateForm()">
                 <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
                 <input type="hidden" name="action" value="tambah_pengaduan">
                 
@@ -375,12 +408,12 @@ $csrf_token = Security::generateCSRFToken();
                 
                 <div class="mb-4">
                     <label class="block text-gray-300 mb-2 text-sm">Foto Bukti (Opsional, maks 2MB)</label>
-                    <input type="file" name="foto" accept="image/*" class="input-field">
-                    <p class="text-xs text-gray-500 mt-1">Format: JPG, PNG, GIF, WEBP</p>
+                    <input type="file" name="foto" id="foto" accept="image/*" class="input-field">
+                    <p class="text-xs text-gray-500 mt-1">Format: JPG, PNG, GIF, WEBP (Maks 2MB)</p>
                 </div>
                 
                 <div class="flex gap-3">
-                    <button type="submit" class="btn-primary px-6 py-2 rounded-xl font-semibold flex items-center gap-2">
+                    <button type="submit" id="submitBtn" class="btn-primary px-6 py-2 rounded-xl font-semibold flex items-center gap-2">
                         <i class="fas fa-paper-plane"></i> Kirim Pengaduan
                     </button>
                     <button type="button" onclick="closeModal('tambahModal')" class="px-6 py-2 rounded-xl bg-gray-600/50 hover:bg-gray-600/70 transition">
@@ -398,6 +431,37 @@ $csrf_token = Security::generateCSRFToken();
             <img id="modalImage" src="" alt="Bukti Foto" class="w-full rounded-2xl">
         </div>
     </div>
+    
+    <!-- Toast Notifications -->
+    <?php if ($success): ?>
+    <div id="successToast" class="toast toast-success glass-card px-6 py-3 rounded-xl shadow-lg">
+        <div class="flex items-center gap-3">
+            <i class="fas fa-check-circle text-green-300"></i>
+            <span><?= htmlspecialchars($success) ?></span>
+        </div>
+    </div>
+    <script>
+        setTimeout(() => {
+            const toast = document.getElementById('successToast');
+            if (toast) toast.style.display = 'none';
+        }, 4000);
+    </script>
+    <?php endif; ?>
+    
+    <?php if ($error): ?>
+    <div id="errorToast" class="toast toast-error glass-card px-6 py-3 rounded-xl shadow-lg">
+        <div class="flex items-center gap-3">
+            <i class="fas fa-exclamation-circle text-red-300"></i>
+            <span><?= htmlspecialchars($error) ?></span>
+        </div>
+    </div>
+    <script>
+        setTimeout(() => {
+            const toast = document.getElementById('errorToast');
+            if (toast) toast.style.display = 'none';
+        }, 4000);
+    </script>
+    <?php endif; ?>
     
     <script type="module">
         import * as THREE from 'three';
@@ -428,6 +492,12 @@ $csrf_token = Security::generateCSRFToken();
         const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
         scene.add(particlesMesh);
         
+        // Floating shape
+        const geometry = new THREE.IcosahedronGeometry(2, 0);
+        const material = new THREE.MeshStandardMaterial({ color: 0x764ba2, roughness: 0.3, metalness: 0.7, emissive: 0x1a0a3a });
+        const shape = new THREE.Mesh(geometry, material);
+        scene.add(shape);
+        
         // Lights
         const ambientLight = new THREE.AmbientLight(0x404060);
         scene.add(ambientLight);
@@ -442,8 +512,10 @@ $csrf_token = Security::generateCSRFToken();
         function animate() {
             requestAnimationFrame(animate);
             time += 0.005;
+            shape.rotation.x = time * 0.5;
+            shape.rotation.y = time * 0.3;
             particlesMesh.rotation.y = time * 0.05;
-            particlesMesh.rotation.x = time * 0.03;
+            camera.position.z = 30 + Math.sin(time * 0.3) * 0.5;
             renderer.render(scene, camera);
         }
         animate();
@@ -469,6 +541,38 @@ $csrf_token = Security::generateCSRFToken();
         function showImage(path) {
             document.getElementById('modalImage').src = '../' + path;
             openModal('imageModal');
+        }
+        
+        function validateForm() {
+            const ket = document.querySelector('textarea[name="ket"]').value;
+            const kategori = document.querySelector('select[name="id_kategori"]').value;
+            const foto = document.getElementById('foto');
+            
+            if (!kategori) {
+                alert('Silakan pilih kategori pengaduan');
+                return false;
+            }
+            
+            if (!ket.trim()) {
+                alert('Deskripsi pengaduan wajib diisi');
+                return false;
+            }
+            
+            // Cek ukuran file
+            if (foto.files.length > 0) {
+                const fileSize = foto.files[0].size / 1024 / 1024;
+                if (fileSize > 2) {
+                    alert('Ukuran file maksimal 2MB');
+                    return false;
+                }
+            }
+            
+            // Disable button untuk mencegah double submit
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mengirim...';
+            
+            return true;
         }
         
         document.addEventListener('keydown', (e) => {

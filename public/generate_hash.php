@@ -1,5 +1,4 @@
 <?php
-// generate_hash.php - Hapus file ini setelah selesai!
 
 echo "<h1>Password Hash Generator</h1>";
 echo "<hr>";
