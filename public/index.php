@@ -1,7 +1,7 @@
 <?php
 /**
- * index.php - Halaman Beranda PREMIUM
- * Dengan deteksi login untuk menampilkan tombol logout
+ * index.php - Halaman Beranda PREMIUM FINAL
+ * Dengan fitur lengkap: Pagination, Detail Modal, WA Button, Progres, GLB Model
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -23,6 +23,12 @@ $total_pengaduan = $stmt->fetch()['total'];
 
 $stmt = $db->query("SELECT COUNT(*) as total FROM aspirasi WHERE status = 'Selesai'");
 $total_selesai = $stmt->fetch()['total'];
+
+$stmt = $db->query("SELECT COUNT(*) as total FROM aspirasi WHERE status != 'Selesai'");
+$total_belum_selesai = $stmt->fetch()['total'];
+
+// Hitung persentase progres
+$progress_percent = $total_pengaduan > 0 ? round(($total_selesai / $total_pengaduan) * 100) : 0;
 
 $stmt = $db->query("SELECT COUNT(*) as total FROM siswa");
 $total_siswa = $stmt->fetch()['total'];
@@ -56,15 +62,19 @@ $pengaduan_selesai = $stmt->fetchAll();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SIPADU - Sistem Pengaduan Sarana Sekolah</title>
+    <title>Waduh! - Sistem Pengaduan Sarana Sekolah</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- GLTF Loader untuk GLB 3D Model -->
     <script type="importmap">
         {
             "imports": {
-                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
             }
         }
     </script>
+    
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
@@ -96,16 +106,6 @@ $pengaduan_selesai = $stmt->fetchAll();
             transform: translateY(-3px);
             box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
         }
-        .btn-outline {
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            background: rgba(255, 255, 255, 0.05);
-            transition: all 0.3s ease;
-        }
-        .btn-outline:hover {
-            border-color: #667eea;
-            background: rgba(102, 126, 234, 0.2);
-            transform: translateY(-3px);
-        }
         #canvas-container {
             position: fixed;
             top: 0;
@@ -134,21 +134,106 @@ $pengaduan_selesai = $stmt->fetchAll();
             justify-content: center;
             font-weight: bold;
         }
+        /* Logo styling */
+        .custom-logo {
+            width: 50px;
+            height: 40px;
+            object-fit: contain;
+        }
+        /* Floating WA Button */
+        .wa-button {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 1000;
+            background: #25D366;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .wa-button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(37, 211, 102, 0.4);
+        }
+        .wa-button i {
+            font-size: 32px;
+            color: white;
+        }
+        /* Modal Detail */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal.active {
+            display: flex;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .progress-bar {
+            height: 12px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #10b981, #059669);
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+        /* Social links */
+        .social-link {
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .social-link:hover {
+            color: #667eea;
+            transform: translateY(-2px);
+        }
     </style>
 </head>
 <body class="text-white">
 
 <div id="canvas-container"></div>
 
+<!-- Floating WA Button -->
+<a href="https://wa.me/6281234567890?text=Halo%20Waduh!%2C%20saya%20ingin%20bertanya%20tentang%20pengaduan%20sarana%20sekolah" 
+   target="_blank" 
+   class="wa-button"
+   title="Hubungi Customer Service">
+    <i class="fab fa-whatsapp"></i>
+</a>
+
 <!-- Navigation -->
 <nav class="glass-card mx-6 mt-6 px-6 py-4 sticky top-0 z-50">
     <div class="container mx-auto flex justify-between items-center flex-wrap gap-4">
         <div class="flex items-center space-x-3">
-            <div class="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
-                <span class="text-white font-bold text-xl">S</span>
-            </div>
+            <img src="assets/logo.png" 
+                 alt="Logo Waduh!" 
+                 class="custom-logo"
+                 onerror="this.src='https://placehold.co/40x40/667eea/white?text=S'">
             <div>
-                <span class="font-bold text-2xl">SIPADU</span>
+                <span class="font-bold text-2xl">Waduh!</span>
                 <span class="text-sm text-gray-300 ml-2 hidden md:inline">| Sistem Pengaduan Sarana</span>
             </div>
         </div>
@@ -162,7 +247,6 @@ $pengaduan_selesai = $stmt->fetchAll();
         
         <div class="flex space-x-3">
             <?php if ($isLoggedIn): ?>
-                <!-- Tampilan ketika sudah login -->
                 <div class="flex items-center gap-3">
                     <div class="user-avatar">
                         <?= strtoupper(substr($userName, 0, 1)) ?>
@@ -185,7 +269,6 @@ $pengaduan_selesai = $stmt->fetchAll();
                     </a>
                 </div>
             <?php else: ?>
-                <!-- Tampilan belum login -->
                 <a href="login.php" class="px-5 py-2 rounded-xl border border-white/30 hover:bg-white/10 transition">
                     <i class="fas fa-sign-in-alt mr-2"></i>Login
                 </a>
@@ -224,10 +307,10 @@ $pengaduan_selesai = $stmt->fetchAll();
     </div>
 </section>
 
-<!-- Stats Section -->
+<!-- Stats Section dengan Progres Pengaduan -->
 <section id="stats" class="py-16 px-6">
     <div class="container mx-auto">
-        <div class="grid md:grid-cols-4 gap-6">
+        <div class="grid md:grid-cols-4 gap-6 mb-8">
             <div class="glass-card p-6 text-center" data-aos="zoom-in">
                 <i class="fas fa-clipboard-list text-4xl text-blue-400 mb-3"></i>
                 <div class="stat-number"><?= number_format($total_pengaduan) ?></div>
@@ -243,10 +326,19 @@ $pengaduan_selesai = $stmt->fetchAll();
                 <div class="stat-number"><?= number_format($total_siswa) ?></div>
                 <div class="text-gray-300 mt-2">Siswa Aktif</div>
             </div>
-            <div class="glass-card p-6 text-center" data-aos="zoom-in" data-aos-delay="300">
-                <i class="fas fa-chart-line text-4xl text-orange-400 mb-3"></i>
-                <div class="stat-number">98%</div>
-                <div class="text-gray-300 mt-2">Tingkat Kepuasan</div>
+            <div class="glass-card p-6" data-aos="zoom-in" data-aos-delay="300">
+                <div class="text-center mb-2">
+                    <i class="fas fa-chart-line text-4xl text-orange-400"></i>
+                </div>
+                <div class="text-2xl font-bold text-center mb-2"><?= $progress_percent ?>%</div>
+                <div class="text-gray-300 text-center text-sm mb-2">Progres Penyelesaian</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: <?= $progress_percent ?>%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-gray-400 mt-2">
+                    <span>Belum: <?= $total_pengaduan - $total_selesai ?></span>
+                    <span>Selesai: <?= $total_selesai ?></span>
+                </div>
             </div>
         </div>
     </div>
@@ -260,21 +352,21 @@ $pengaduan_selesai = $stmt->fetchAll();
             <p class="text-gray-300 text-lg">Kami menyediakan berbagai fitur modern untuk memudahkan proses pengaduan</p>
         </div>
         <div class="grid md:grid-cols-3 gap-8">
-            <div class="glass-card p-8 feature-card text-center">
+            <div class="glass-card p-8 text-center">
                 <div class="w-20 h-20 bg-gradient-to-r from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-5">
                     <i class="fas fa-pen-alt text-3xl"></i>
                 </div>
                 <h3 class="text-xl font-bold mb-3">Pengaduan Real-time</h3>
                 <p class="text-gray-300">Laporkan masalah kapan saja dan dimana saja</p>
             </div>
-            <div class="glass-card p-8 feature-card text-center">
+            <div class="glass-card p-8 text-center">
                 <div class="w-20 h-20 bg-gradient-to-r from-green-500 to-teal-600 rounded-2xl flex items-center justify-center mx-auto mb-5">
                     <i class="fas fa-chart-line text-3xl"></i>
                 </div>
                 <h3 class="text-xl font-bold mb-3">Tracking Status</h3>
                 <p class="text-gray-300">Pantau progress pengaduan secara real-time</p>
             </div>
-            <div class="glass-card p-8 feature-card text-center">
+            <div class="glass-card p-8 text-center">
                 <div class="w-20 h-20 bg-gradient-to-r from-orange-500 to-red-600 rounded-2xl flex items-center justify-center mx-auto mb-5">
                     <i class="fas fa-image text-3xl"></i>
                 </div>
@@ -285,13 +377,14 @@ $pengaduan_selesai = $stmt->fetchAll();
     </div>
 </section>
 
-<!-- Recent Reports Section dengan Pagination -->
+<!-- Recent Reports Section dengan Pagination & Detail Modal -->
 <section id="reports" class="py-20 px-6">
     <div class="container mx-auto">
         <div class="glass-card p-8" data-aos="fade-up">
             <div class="flex items-center gap-3 mb-6">
                 <i class="fas fa-check-circle text-2xl text-green-400"></i>
                 <h2 class="text-2xl font-bold">Pengaduan Yang Selesai</h2>
+                <span class="text-sm text-gray-400">(Total: <?= $total_data ?> pengaduan)</span>
             </div>
             
             <?php if (empty($pengaduan_selesai)): ?>
@@ -302,15 +395,30 @@ $pengaduan_selesai = $stmt->fetchAll();
             <?php else: ?>
                 <div class="space-y-4">
                     <?php foreach ($pengaduan_selesai as $p): ?>
-                        <div class="border-b border-white/10 pb-4 last:border-0">
+                        <div class="border-b border-white/10 pb-4 last:border-0 hover:bg-white/5 transition p-3 rounded-xl">
                             <div class="flex flex-wrap justify-between items-start gap-3">
                                 <div class="flex-1">
-                                    <h3 class="font-semibold text-lg"><?= Security::escape($p['ket']) ?></h3>
-                                    <div class="flex flex-wrap gap-3 mt-2 text-sm text-gray-400">
-                                        <span><i class="fas fa-tag mr-1"></i> <?= Security::escape($p['ket_kategori']) ?></span>
-                                        <span><i class="fas fa-calendar mr-1"></i> <?= date('d/m/Y', strtotime($p['created_at'])) ?></span>
-                                        <span class="text-green-400"><i class="fas fa-check-circle mr-1"></i> Selesai</span>
+                                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                                        <span class="px-2 py-1 rounded-lg text-xs bg-white/10">
+                                            <i class="fas fa-tag mr-1"></i> <?= Security::escape($p['ket_kategori']) ?>
+                                        </span>
+                                        <span class="text-xs text-gray-400">
+                                            <i class="fas fa-calendar mr-1"></i> <?= date('d/m/Y', strtotime($p['created_at'])) ?>
+                                        </span>
+                                        <span class="text-xs text-green-400">
+                                            <i class="fas fa-check-circle"></i> Selesai
+                                        </span>
                                     </div>
+                                    <h3 class="font-semibold text-lg"><?= Security::escape($p['ket']) ?></h3>
+                                    <?php if ($p['lokasi']): ?>
+                                        <div class="text-xs text-gray-400 mt-1">
+                                            <i class="fas fa-location-dot"></i> <?= Security::escape($p['lokasi']) ?>
+                                        </div>
+                                    <?php endif; ?>
+                                    <button onclick="showDetail(<?= $p['id_aspirasi'] ?>)" 
+                                            class="text-blue-400 text-sm mt-2 hover:underline inline-flex items-center gap-1">
+                                        <i class="fas fa-eye"></i> Lihat Detail
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -319,16 +427,29 @@ $pengaduan_selesai = $stmt->fetchAll();
                 
                 <!-- Pagination -->
                 <?php if ($total_pages > 1): ?>
-                <div class="flex justify-center gap-2 mt-8">
+                <div class="flex justify-center gap-2 mt-8 flex-wrap">
                     <a href="?page=1" class="px-3 py-2 rounded-lg glass-card hover:bg-white/10 transition <?= $page == 1 ? 'opacity-50 cursor-not-allowed' : '' ?>">
                         <i class="fas fa-chevron-left"></i> First
                     </a>
                     
-                    <?php for ($i = 1; $i <= $total_pages; $i++): ?>
+                    <?php
+                    $start_page = max(1, $page - 2);
+                    $end_page = min($total_pages, $page + 2);
+                    ?>
+                    
+                    <?php if ($start_page > 1): ?>
+                        <span class="px-3 py-2">...</span>
+                    <?php endif; ?>
+                    
+                    <?php for ($i = $start_page; $i <= $end_page; $i++): ?>
                         <a href="?page=<?= $i ?>" class="px-4 py-2 rounded-lg <?= $i == $page ? 'btn-primary' : 'glass-card hover:bg-white/10' ?> transition">
                             <?= $i ?>
                         </a>
                     <?php endfor; ?>
+                    
+                    <?php if ($end_page < $total_pages): ?>
+                        <span class="px-3 py-2">...</span>
+                    <?php endif; ?>
                     
                     <a href="?page=<?= $total_pages ?>" class="px-3 py-2 rounded-lg glass-card hover:bg-white/10 transition <?= $page == $total_pages ? 'opacity-50 cursor-not-allowed' : '' ?>">
                         Last <i class="fas fa-chevron-right"></i>
@@ -340,20 +461,50 @@ $pengaduan_selesai = $stmt->fetchAll();
     </div>
 </section>
 
+<!-- Modal Detail Pengaduan -->
+<div id="detailModal" class="modal">
+    <div class="glass-card w-full max-w-2xl mx-4 p-6 max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-bold flex items-center gap-2">
+                <i class="fas fa-file-alt text-blue-400"></i> Detail Pengaduan
+            </h2>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-white text-2xl">&times;</button>
+        </div>
+        <div id="detailContent">
+            <div class="text-center py-8">
+                <i class="fas fa-spinner fa-spin text-2xl"></i>
+                <p class="mt-2">Memuat data...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Footer -->
 <footer class="py-10 px-6 border-t border-white/10">
-    <div class="container mx-auto text-center text-gray-400">
-        <p>&copy; 2025 SIPADU - Sistem Pengaduan Sarana Sekolah</p>
+    <div class="container mx-auto text-center">
+        <div class="flex justify-center gap-6 mb-4">
+            <a href="https://www.instagram.com/syarl.id" target="_blank" class="social-link text-gray-400 hover:text-pink-400">
+                <i class="fab fa-instagram text-xl"></i> Instagram
+            </a>
+            <a href="https://github.com/ChickenMonsta" target="_blank" class="social-link text-gray-400 hover:text-gray-300">
+                <i class="fab fa-github text-xl"></i> GitHub
+            </a>
+        </div>
+        <p class="text-gray-400">&copy; 2026 Waduh! - Sistem Pengaduan Sarana Sekolah</p>
+        <p class="text-gray-500 text-sm mt-2">Created with <i class="fas fa-heart text-red-400"></i> by ChickenMonsta</p>
     </div>
 </footer>
 
 <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
 <script type="module">
     import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     
     AOS.init({ once: true, duration: 800 });
     
-    const MODEL_TYPE = 'torusKnot'; 
+    // Pilihan: 'default' (Three.js native) atau 'glb' (file eksternal)
+    const USE_GLB_MODEL = true; // Set ke true jika pakai file GLB
+    const GLB_MODEL_PATH = 'models/LogoSMK7syarel.glb'; // Ganti dengan path file GLB Anda
     
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
@@ -365,9 +516,10 @@ $pengaduan_selesai = $stmt->fetchAll();
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setClearColor(0x0a0a2a, 1);
     container.appendChild(renderer.domElement);
     
-    // Particle System (tetap)
+    // Particle System
     const particlesGeometry = new THREE.BufferGeometry();
     const particlesCount = 2000;
     const posArray = new Float32Array(particlesCount * 3);
@@ -381,42 +533,38 @@ $pengaduan_selesai = $stmt->fetchAll();
     const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
     scene.add(particlesMesh);
     
-    // Pilih model 3D
-    let mainModel;
+    // Main Model
+    let mainModel = null;
     
-    if (MODEL_TYPE === 'torusKnot') {
+    if (USE_GLB_MODEL) {
+        // Load GLB model
+        const loader = new GLTFLoader();
+        loader.load(GLB_MODEL_PATH, 
+            (gltf) => {
+                mainModel = gltf.scene;
+                mainModel.scale.set(12, 12, 12);
+                mainModel.position.set(0, -2, 0);
+                scene.add(mainModel);
+            },
+            (xhr) => {
+                console.log((xhr.loaded / xhr.total * 100) + '% loaded');
+            },
+            (error) => {
+                console.error('Error loading GLB model:', error);
+                // Fallback ke model default
+                createDefaultModel();
+            }
+        );
+    } else {
+        createDefaultModel();
+    }
+    
+    function createDefaultModel() {
         const geometry = new THREE.TorusKnotGeometry(3, 0.8, 200, 32, 3, 4);
         const material = new THREE.MeshStandardMaterial({ color: 0x764ba2, roughness: 0.3, metalness: 0.7, emissive: 0x1a0a3a });
         mainModel = new THREE.Mesh(geometry, material);
-    } 
-    else if (MODEL_TYPE === 'sphere') {
-        const geometry = new THREE.SphereGeometry(2.5, 64, 64);
-        const material = new THREE.MeshStandardMaterial({ color: 0x667eea, roughness: 0.2, metalness: 0.8, emissive: 0x1a0a3a });
-        mainModel = new THREE.Mesh(geometry, material);
+        scene.add(mainModel);
     }
-    else if (MODEL_TYPE === 'cube') {
-        const geometry = new THREE.BoxGeometry(4, 4, 4);
-        const material = new THREE.MeshStandardMaterial({ color: 0x764ba2, roughness: 0.3, metalness: 0.5 });
-        mainModel = new THREE.Mesh(geometry, material);
-    }
-    else if (MODEL_TYPE === 'icosahedron') {
-        const geometry = new THREE.IcosahedronGeometry(2.5, 0);
-        const material = new THREE.MeshStandardMaterial({ color: 0x667eea, roughness: 0.2, metalness: 0.7, emissive: 0x1a0a3a });
-        mainModel = new THREE.Mesh(geometry, material);
-    }
-    else if (MODEL_TYPE === 'torus') {
-        const geometry = new THREE.TorusGeometry(3, 0.8, 64, 100);
-        const material = new THREE.MeshStandardMaterial({ color: 0x764ba2, roughness: 0.3, metalness: 0.6 });
-        mainModel = new THREE.Mesh(geometry, material);
-    }
-    else {
-        // Default: torusKnot
-        const geometry = new THREE.TorusKnotGeometry(3, 0.8, 200, 32, 3, 4);
-        const material = new THREE.MeshStandardMaterial({ color: 0x764ba2, roughness: 0.3, metalness: 0.7 });
-        mainModel = new THREE.Mesh(geometry, material);
-    }
-    
-    scene.add(mainModel);
     
     // Lights
     const ambientLight = new THREE.AmbientLight(0x404060);
@@ -457,5 +605,129 @@ $pengaduan_selesai = $stmt->fetchAll();
         renderer.setSize(window.innerWidth, window.innerHeight);
     });
 </script>
+
+<script>
+    // Modal functions
+    function openModal() {
+        document.getElementById('detailModal').classList.add('active');
+        document.body.style.overflow = 'hidden';
+    }
+    
+    function closeModal() {
+        document.getElementById('detailModal').classList.remove('active');
+        document.body.style.overflow = 'auto';
+    }
+    
+    async function showDetail(id) {
+        openModal();
+        document.getElementById('detailContent').innerHTML = `
+            <div class="text-center py-8">
+                <i class="fas fa-spinner fa-spin text-2xl"></i>
+                <p class="mt-2">Memuat data...</p>
+            </div>
+        `;
+        
+        try {
+            const response = await fetch(`get_aspirasi_detail.php?id=${id}`);
+            const data = await response.json();
+            
+            if (data.success) {
+                document.getElementById('detailContent').innerHTML = `
+                    <div class="space-y-4">
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-gray-400 text-sm">ID Laporan</label>
+                                <div class="font-semibold">#${data.aspirasi.id_aspirasi}</div>
+                            </div>
+                            <div>
+                                <label class="text-gray-400 text-sm">Status</label>
+                                <div><span class="status-badge status-${data.aspirasi.status}">${data.aspirasi.status}</span></div>
+                            </div>
+                            <div>
+                                <label class="text-gray-400 text-sm">NIS Siswa</label>
+                                <div>${data.aspirasi.nis}</div>
+                            </div>
+                            <div>
+                                <label class="text-gray-400 text-sm">Nama Siswa</label>
+                                <div class="font-semibold">${data.aspirasi.siswa_nama}</div>
+                            </div>
+                            <div>
+                                <label class="text-gray-400 text-sm">Kelas</label>
+                                <div>${data.aspirasi.kelas}</div>
+                            </div>
+                            <div>
+                                <label class="text-gray-400 text-sm">Kategori</label>
+                                <div>${data.aspirasi.ket_kategori}</div>
+                            </div>
+                            <div>
+                                <label class="text-gray-400 text-sm">Lokasi</label>
+                                <div>${data.aspirasi.lokasi || '-'}</div>
+                            </div>
+                            <div>
+                                <label class="text-gray-400 text-sm">Tanggal Pengaduan</label>
+                                <div>${new Date(data.aspirasi.created_at).toLocaleString('id-ID')}</div>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="text-gray-400 text-sm">Deskripsi Pengaduan</label>
+                            <div class="bg-white/5 p-3 rounded-xl mt-1">${data.aspirasi.ket}</div>
+                        </div>
+                        
+                        ${data.aspirasi.foto ? `
+                        <div>
+                            <label class="text-gray-400 text-sm">Foto Bukti</label>
+                            <div class="mt-1">
+                                <img src="../${data.aspirasi.foto}" class="max-w-full rounded-xl max-h-64 object-cover cursor-pointer" onclick="window.open('../${data.aspirasi.foto}', '_blank')">
+                            </div>
+                        </div>
+                        ` : ''}
+                        
+                        <div>
+                            <label class="text-gray-400 text-sm">Feedback Admin</label>
+                            <div class="bg-purple-500/10 p-3 rounded-xl mt-1">
+                                ${data.aspirasi.feedback ? data.aspirasi.feedback.replace(/\n/g, '<br>') : '<span class="text-gray-500">Belum ada feedback</span>'}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                document.getElementById('detailContent').innerHTML = `
+                    <div class="text-center py-8 text-red-400">
+                        <i class="fas fa-exclamation-triangle text-4xl mb-2"></i>
+                        <p>Gagal memuat detail pengaduan</p>
+                    </div>
+                `;
+            }
+        } catch (err) {
+            document.getElementById('detailContent').innerHTML = `
+                <div class="text-center py-8 text-red-400">
+                    <i class="fas fa-exclamation-triangle text-4xl mb-2"></i>
+                    <p>Terjadi kesalahan: ${err.message}</p>
+                </div>
+            `;
+        }
+    }
+    
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
+    });
+    
+    document.getElementById('detailModal').addEventListener('click', (e) => {
+        if (e.target === document.getElementById('detailModal')) closeModal();
+    });
+</script>
+
+<style>
+    .status-badge {
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .status-Menunggu { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .status-Proses { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+    .status-Selesai { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+</style>
 </body>
 </html>

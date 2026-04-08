@@ -1,9 +1,4 @@
 <?php
-/**
- * login.php - Halaman Login PREMIUM
- * Dengan efek 3D, Glassmorphism, Auto Detect Role (Admin/Siswa)
- */
-
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/security.php';
 
@@ -84,13 +79,14 @@ $csrf_token = Security::generateCSRFToken();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - SIPADU</title>
+    <title>Login - Waduh!</title>
     
     <script src="https://cdn.tailwindcss.com"></script>
     <script type="importmap">
         {
             "imports": {
-                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
             }
         }
     </script>
@@ -114,7 +110,7 @@ $csrf_token = Security::generateCSRFToken();
         }
         .glass-card {
             background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(12px);
+            backdrop-filter: blur(0px);
             border-radius: 32px;
             border: 1px solid rgba(255, 255, 255, 0.15);
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
@@ -141,9 +137,22 @@ $csrf_token = Security::generateCSRFToken();
             background: linear-gradient(135deg, #667eea, #764ba2);
             animation: pulse 2s infinite;
         }
+        .custom-logo {
+            width: 150px;
+            height: 100px;
+            object-fit: flex;
+            border-radius: 16px;
+        }
         @keyframes pulse {
             0%, 100% { box-shadow: 0 0 0 0 rgba(102, 126, 234, 0.4); }
             50% { box-shadow: 0 0 0 15px rgba(102, 126, 234, 0); }
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeUp {
+            animation: fadeUp 0.5s ease-out forwards;
         }
     </style>
 </head>
@@ -151,15 +160,16 @@ $csrf_token = Security::generateCSRFToken();
     <div id="canvas-container"></div>
     
     <div class="relative z-10 w-full max-w-md">
-        <div class="text-center mb-8 animate-[fadeUp_0.5s_ease-out]">
-            <div class="logo-icon w-20 h-20 bg-gradient-to-r from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                <i class="fas fa-shield-alt text-white text-3xl"></i>
-            </div>
-            <h1 class="text-3xl font-bold text-white mb-2">SIPADU</h1>
+        <div class="text-center mb-8 animate-fadeUp">
+            <img src="assets/logo.png" 
+                 alt="Logo Waduh!" 
+                 class="custom-logo mx-auto mb-4"
+                 onerror="this.src='https://placehold.co/60x60/667eea/white?text=S';this.onerror=null;">
+            <h1 class="text-3xl font-bold text-white mb-2">Waduh!</h1>
             <p class="text-gray-400">Sistem Pengaduan Sarana Sekolah</p>
         </div>
         
-        <div class="glass-card p-8 animate-[fadeUp_0.5s_ease-out_0.1s] opacity-0" style="animation-fill-mode: forwards;">
+        <div class="glass-card p-8 animate-fadeUp" style="animation-delay: 0.1s; opacity: 0; animation-fill-mode: forwards;">
             <?php if ($error): ?>
                 <div class="mb-4 p-3 rounded-lg bg-red-500/20 border border-red-500/50 text-red-300 text-sm flex items-center gap-2">
                     <i class="fas fa-exclamation-circle"></i> <?= htmlspecialchars($error) ?>
@@ -188,9 +198,13 @@ $csrf_token = Security::generateCSRFToken();
                     <label class="block text-gray-300 mb-2 text-sm">
                         <i class="fas fa-lock mr-2"></i> Password
                     </label>
-                    <input type="password" name="password" id="password" required 
-                           class="input-field w-full px-4 py-3 rounded-xl text-white placeholder-gray-500"
-                           placeholder="Masukkan password">
+                    <div class="relative">
+                        <input type="password" name="password" id="password" required 
+                               class="input-field w-full px-4 py-3 rounded-xl text-white placeholder-gray-500"
+                               placeholder="Masukkan password">
+                        <i class="fas fa-eye absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 cursor-pointer hover:text-blue-400 transition"
+                           onclick="togglePassword()"></i>
+                    </div>
                 </div>
                 
                 <button type="submit" class="btn-gradient w-full py-3 rounded-xl font-semibold text-white text-lg">
@@ -205,7 +219,7 @@ $csrf_token = Security::generateCSRFToken();
                 </p>
                 <p class="text-gray-500 text-xs mt-2">
                     Demo: <strong class="text-blue-400">admin</strong> / admin123 &nbsp;|&nbsp; 
-                    <strong class="text-green-400">1231231231</strong> / Siswa123
+                    <strong class="text-green-400">1234567890</strong> / Siswa123
                 </p>
             </div>
             
@@ -216,15 +230,28 @@ $csrf_token = Security::generateCSRFToken();
         </div>
     </div>
     
-    <style>
-        @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
+    <script>
+        function togglePassword() {
+            const passwordInput = document.getElementById('password');
+            const icon = document.querySelector('.fa-eye');
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                passwordInput.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
         }
-    </style>
+    </script>
     
     <script type="module">
         import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    
+        const USE_GLB_MODEL = true; 
+        const GLB_MODEL_PATH = 'models/LogoSMK7syarel.glb';
         
         const container = document.getElementById('canvas-container');
         const scene = new THREE.Scene();
@@ -252,11 +279,31 @@ $csrf_token = Security::generateCSRFToken();
         const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
         scene.add(particlesMesh);
         
-        // Floating shape
-        const geometry = new THREE.IcosahedronGeometry(2, 0);
-        const material = new THREE.MeshStandardMaterial({ color: 0x764ba2, roughness: 0.3, metalness: 0.7, emissive: 0x1a0a3a });
-        const shape = new THREE.Mesh(geometry, material);
-        scene.add(shape);
+        // Main Model
+        let mainModel = null;
+        
+        if (USE_GLB_MODEL) {
+            const loader = new GLTFLoader();
+            loader.load(GLB_MODEL_PATH, (gltf) => {
+                mainModel = gltf.scene;
+                mainModel.scale.set(15, 15, 15);
+                mainModel.position.set(0, 0, 0);
+                scene.add(mainModel);
+            }, undefined, (error) => {
+                console.error('Error loading GLB:', error);
+                createDefaultModel();
+            });
+        } else {
+            createDefaultModel();
+        }
+        
+        function createDefaultModel() {
+            const geometry = new THREE.IcosahedronGeometry(2.5, 0);
+            const material = new THREE.MeshStandardMaterial({ color: 0x764ba2, roughness: 0.3, metalness: 0.7, emissive: 0x1a0a3a });
+            mainModel = new THREE.Mesh(geometry, material);
+            mainModel.scale.set(1.2, 1.2, 1.2);
+            scene.add(mainModel);
+        }
         
         // Lights
         const ambientLight = new THREE.AmbientLight(0x404060);
@@ -272,8 +319,12 @@ $csrf_token = Security::generateCSRFToken();
         function animate() {
             requestAnimationFrame(animate);
             time += 0.008;
-            shape.rotation.x = time * 0.5;
-            shape.rotation.y = time * 0.3;
+            
+            if (mainModel) {
+                mainModel.rotation.x = time * 0.5;
+                mainModel.rotation.y = time * 0.3;
+            }
+            
             particlesMesh.rotation.y = time * 0.05;
             camera.position.z = 30 + Math.sin(time * 0.3) * 0.5;
             renderer.render(scene, camera);

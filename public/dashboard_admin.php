@@ -1,7 +1,7 @@
 <?php
 /**
- * dashboard_admin.php - Dashboard Admin PREMIUM
- * Dengan Chart.js, Filter, Export, dan Manajemen Pengaduan
+ * dashboard_admin.php - Dashboard Admin IMPROVED
+ * Tanpa 3D background, dengan Progres Chart, dan Upload Foto Feedback
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -18,7 +18,7 @@ $error = '';
 // Get kategori list untuk filter
 $kategori_list = $db->query("SELECT * FROM kategori ORDER BY id_kategori")->fetchAll();
 
-// Proses update status & feedback
+// Proses update status & feedback dengan foto
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         Security::verifyCSRFToken($_POST['csrf_token'] ?? '');
@@ -35,6 +35,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($_POST['action'] === 'tambah_feedback') {
             $id_aspirasi = (int)$_POST['id_aspirasi'];
             $feedback = Security::sanitize($_POST['feedback']);
+            
+            // Handle upload foto feedback
+            $feedback_foto = null;
+            if (isset($_FILES['feedback_foto']) && $_FILES['feedback_foto']['error'] === UPLOAD_ERR_OK) {
+                $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+                $ext = strtolower(pathinfo($_FILES['feedback_foto']['name'], PATHINFO_EXTENSION));
+                if (in_array($ext, $allowed) && $_FILES['feedback_foto']['size'] <= 2 * 1024 * 1024) {
+                    $upload_dir = __DIR__ . '/../uploads/feedback/';
+                    if (!file_exists($upload_dir)) mkdir($upload_dir, 0777, true);
+                    $feedback_foto = 'uploads/feedback/' . time() . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
+                    move_uploaded_file($_FILES['feedback_foto']['tmp_name'], __DIR__ . '/../' . $feedback_foto);
+                }
+            }
+            
+            // Update feedback (bisa append foto ke feedback text)
+            if ($feedback_foto) {
+                $feedback .= "\n\n[Bukti Foto: " . $feedback_foto . "]";
+            }
+            
             $stmt = $db->prepare("UPDATE aspirasi SET feedback = ? WHERE id_aspirasi = ?");
             $stmt->execute([$feedback, $id_aspirasi]);
             $security->logActivity('admin', $_SESSION['user_id'], 'TAMBAH_FEEDBACK', "ID: $id_aspirasi");
@@ -103,7 +122,7 @@ $stmt = $db->prepare($sql);
 $stmt->execute($params);
 $aspirasi_list = $stmt->fetchAll();
 
-// Get statistics for charts
+// Get statistics
 $stmt = $db->query("
     SELECT 
         SUM(CASE WHEN status = 'Menunggu' THEN 1 ELSE 0 END) as menunggu,
@@ -114,6 +133,9 @@ $stmt = $db->query("
 ");
 $stats = $stmt->fetch();
 
+// Hitung persentase progres
+$progress_percent = $stats['total'] > 0 ? round(($stats['selesai'] / $stats['total']) * 100) : 0;
+
 // Statistik per kategori
 $kategori_stats = $db->query("
     SELECT k.ket_kategori, COUNT(a.id_aspirasi) as total 
@@ -121,18 +143,6 @@ $kategori_stats = $db->query("
     LEFT JOIN aspirasi a ON k.id_kategori = a.id_kategori
     GROUP BY k.id_kategori
 ")->fetchAll();
-
-// Statistik per bulan (6 bulan terakhir)
-$stmt = $db->query("
-    SELECT 
-        DATE_FORMAT(created_at, '%Y-%m') as bulan,
-        COUNT(*) as total
-    FROM aspirasi 
-    WHERE created_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
-    GROUP BY DATE_FORMAT(created_at, '%Y-%m')
-    ORDER BY bulan DESC
-");
-$monthly_stats = $stmt->fetchAll();
 
 $csrf_token = Security::generateCSRFToken();
 ?>
@@ -145,39 +155,25 @@ $csrf_token = Security::generateCSRFToken();
     
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
-            }
-        }
-    </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <style>
         * { font-family: 'Inter', sans-serif; }
         body {
-            background: linear-gradient(135deg, #0a0a2a 0%, #1a1a3a 100%);
+            background: linear-gradient(135deg, #0f0c29 0%, #1a1a3a 100%);
             min-height: 100vh;
         }
-        #canvas-container {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 0;
-        }
         .glass-card {
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(12px);
-            border-radius: 24px;
-            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
             transition: all 0.3s ease;
         }
         .glass-card:hover {
             border-color: rgba(102, 126, 234, 0.5);
+            transform: translateY(-2px);
         }
         .btn-primary {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -185,13 +181,14 @@ $csrf_token = Security::generateCSRFToken();
         }
         .btn-primary:hover {
             transform: translateY(-2px);
-            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
         }
         .status-badge {
             padding: 4px 12px;
             border-radius: 20px;
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 600;
+            display: inline-block;
         }
         .status-Menunggu { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
         .status-Proses { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
@@ -203,7 +200,7 @@ $csrf_token = Security::generateCSRFToken();
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(0,0,0,0.7);
+            background: rgba(0,0,0,0.8);
             backdrop-filter: blur(5px);
             z-index: 1000;
             justify-content: center;
@@ -211,12 +208,13 @@ $csrf_token = Security::generateCSRFToken();
         }
         .modal.active { display: flex; }
         .input-field {
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.15);
             border-radius: 12px;
             padding: 10px 14px;
             color: white;
             width: 100%;
+            transition: all 0.3s;
         }
         .input-field:focus {
             outline: none;
@@ -231,32 +229,59 @@ $csrf_token = Security::generateCSRFToken();
         }
         .stat-card:hover {
             transform: translateY(-5px);
-        }
-        @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fadeUp {
-            animation: fadeUp 0.5s ease-out forwards;
+            background: rgba(255,255,255,0.1);
         }
         .table-wrapper {
             overflow-x: auto;
         }
         table {
-            min-width: 800px;
+            min-width: 1000px;
+        }
+        .progress-bar {
+            height: 10px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #059669);
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+        .feedback-img {
+            max-width: 100px;
+            max-height: 100px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+        /* Hide scrollbar for cleaner look */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(102,126,234,0.5);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #667eea;
         }
     </style>
 </head>
 <body class="relative">
-    <div id="canvas-container"></div>
-    
     <div class="relative z-10">
         <!-- Navigation -->
         <nav class="glass-card mx-4 mt-4 px-6 py-3 sticky top-0 z-50">
             <div class="flex justify-between items-center flex-wrap gap-3">
                 <div class="flex items-center space-x-3">
                     <div class="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
-                        <i class="fas fa-crown text-white"></i>
+                        <i class="fas fa-crown text-white text-sm"></i>
                     </div>
                     <div>
                         <span class="font-bold text-lg">SIPADU Admin</span>
@@ -265,66 +290,83 @@ $csrf_token = Security::generateCSRFToken();
                 </div>
                 <div class="flex items-center space-x-4">
                     <div class="text-right hidden md:block">
-                        <div class="font-semibold"><?= Security::escape($_SESSION['username']) ?></div>
+                        <div class="font-semibold text-sm"><?= Security::escape($_SESSION['username']) ?></div>
                         <div class="text-xs text-gray-400">Administrator</div>
                     </div>
-                    <a href="logout.php" class="px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 transition flex items-center gap-2">
+                    <a href="logout.php" class="px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 transition flex items-center gap-2 text-sm">
                         <i class="fas fa-sign-out-alt"></i> <span class="hidden sm:inline">Logout</span>
                     </a>
                 </div>
             </div>
         </nav>
         
-        <main class="container mx-auto px-4 py-8">
-            <h1 class="text-3xl font-bold mb-8 animate-fadeUp">Dashboard Administrator</h1>
+        <main class="container mx-auto px-4 py-6">
+            <h1 class="text-2xl font-bold mb-6">Dashboard Administrator</h1>
             
             <!-- Stats Cards -->
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-                <div class="glass-card p-5 text-center stat-card">
-                    <i class="fas fa-clipboard-list text-3xl text-blue-400 mb-2"></i>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div class="glass-card p-4 text-center stat-card">
+                    <i class="fas fa-clipboard-list text-2xl text-blue-400 mb-2"></i>
                     <div class="text-2xl font-bold"><?= $stats['total'] ?></div>
-                    <div class="text-gray-400 text-sm">Total Pengaduan</div>
+                    <div class="text-gray-400 text-xs">Total Pengaduan</div>
                 </div>
-                <div class="glass-card p-5 text-center stat-card">
-                    <i class="fas fa-clock text-3xl text-yellow-400 mb-2"></i>
+                <div class="glass-card p-4 text-center stat-card">
+                    <i class="fas fa-clock text-2xl text-yellow-400 mb-2"></i>
                     <div class="text-2xl font-bold"><?= $stats['menunggu'] ?></div>
-                    <div class="text-gray-400 text-sm">Menunggu</div>
+                    <div class="text-gray-400 text-xs">Menunggu</div>
                 </div>
-                <div class="glass-card p-5 text-center stat-card">
-                    <i class="fas fa-spinner fa-spin text-3xl text-blue-400 mb-2"></i>
+                <div class="glass-card p-4 text-center stat-card">
+                    <i class="fas fa-spinner fa-spin text-2xl text-blue-400 mb-2"></i>
                     <div class="text-2xl font-bold"><?= $stats['proses'] ?></div>
-                    <div class="text-gray-400 text-sm">Diproses</div>
+                    <div class="text-gray-400 text-xs">Diproses</div>
                 </div>
-                <div class="glass-card p-5 text-center stat-card">
-                    <i class="fas fa-check-circle text-3xl text-green-400 mb-2"></i>
+                <div class="glass-card p-4 text-center stat-card">
+                    <i class="fas fa-check-circle text-2xl text-green-400 mb-2"></i>
                     <div class="text-2xl font-bold"><?= $stats['selesai'] ?></div>
-                    <div class="text-gray-400 text-sm">Selesai</div>
+                    <div class="text-gray-400 text-xs">Selesai</div>
                 </div>
             </div>
             
             <!-- Charts Row -->
-            <div class="grid md:grid-cols-2 gap-6 mb-8">
-                <div class="glass-card p-6">
-                    <h3 class="font-semibold mb-4 flex items-center gap-2">
+            <div class="grid md:grid-cols-2 gap-6 mb-6">
+                <div class="glass-card p-5">
+                    <h3 class="font-semibold mb-4 flex items-center gap-2 text-sm">
                         <i class="fas fa-chart-pie text-blue-400"></i> Statistik per Kategori
                     </h3>
-                    <canvas id="kategoriChart" height="200"></canvas>
+                    <canvas id="kategoriChart" height="180"></canvas>
                 </div>
-                <div class="glass-card p-6">
-                    <h3 class="font-semibold mb-4 flex items-center gap-2">
-                        <i class="fas fa-chart-line text-blue-400"></i> Tren Pengaduan 6 Bulan Terakhir
+                <div class="glass-card p-5">
+                    <h3 class="font-semibold mb-4 flex items-center gap-2 text-sm">
+                        <i class="fas fa-chart-line text-green-400"></i> Progres Penyelesaian
                     </h3>
-                    <canvas id="monthlyChart" height="200"></canvas>
+                    <div class="text-center mb-4">
+                        <div class="text-4xl font-bold text-green-400"><?= $progress_percent ?>%</div>
+                        <div class="text-gray-400 text-sm mt-1">Pengaduan Selesai</div>
+                    </div>
+                    <div class="progress-bar mb-3">
+                        <div class="progress-fill" style="width: <?= $progress_percent ?>%"></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <span><i class="fas fa-hourglass-half mr-1"></i> Belum: <?= $stats['total'] - $stats['selesai'] ?></span>
+                        <span><i class="fas fa-check-circle mr-1"></i> Selesai: <?= $stats['selesai'] ?></span>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-white/10">
+                        <div class="flex justify-between text-xs">
+                            <div><span class="inline-block w-2 h-2 rounded-full bg-yellow-400 mr-1"></span> Menunggu: <?= $stats['menunggu'] ?></div>
+                            <div><span class="inline-block w-2 h-2 rounded-full bg-blue-400 mr-1"></span> Diproses: <?= $stats['proses'] ?></div>
+                            <div><span class="inline-block w-2 h-2 rounded-full bg-green-400 mr-1"></span> Selesai: <?= $stats['selesai'] ?></div>
+                        </div>
+                    </div>
                 </div>
             </div>
             
             <!-- Export Buttons -->
             <div class="flex flex-wrap gap-3 mb-6">
-                <button onclick="exportToExcel()" class="btn-primary px-5 py-2 rounded-xl flex items-center gap-2">
-                    <i class="fas fa-file-excel"></i> Export ke Excel
+                <button onclick="exportToExcel()" class="btn-primary px-4 py-2 rounded-xl flex items-center gap-2 text-sm">
+                    <i class="fas fa-file-excel"></i> Export Excel
                 </button>
-                <button onclick="window.location.href='export_pdf.php'" class="px-5 py-2 rounded-xl bg-red-600/30 hover:bg-red-600/50 flex items-center gap-2">
-                    <i class="fas fa-file-pdf"></i> Export ke PDF
+                <button onclick="window.location.href='export_pdf.php'" class="px-4 py-2 rounded-xl bg-red-600/30 hover:bg-red-600/50 flex items-center gap-2 text-sm">
+                    <i class="fas fa-file-pdf"></i> Export PDF
                 </button>
             </div>
             
@@ -342,10 +384,10 @@ $csrf_token = Security::generateCSRFToken();
             <?php endif; ?>
             
             <!-- Filter Form -->
-            <div class="glass-card p-5 mb-6">
+            <div class="glass-card p-4 mb-6">
                 <form method="GET" class="grid md:grid-cols-5 gap-3">
-                    <input type="text" name="search" placeholder="Cari siswa/lokasi/deskripsi..." value="<?= htmlspecialchars($search) ?>" class="input-field">
-                    <select name="kategori" class="input-field">
+                    <input type="text" name="search" placeholder="Cari siswa/lokasi..." value="<?= htmlspecialchars($search) ?>" class="input-field text-sm">
+                    <select name="kategori" class="input-field text-sm">
                         <option value="all">Semua Kategori</option>
                         <?php foreach ($kategori_list as $k): ?>
                             <option value="<?= $k['id_kategori'] ?>" <?= $filter_kategori == $k['id_kategori'] ? 'selected' : '' ?>>
@@ -353,34 +395,34 @@ $csrf_token = Security::generateCSRFToken();
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <select name="status" class="input-field">
+                    <select name="status" class="input-field text-sm">
                         <option value="all">Semua Status</option>
                         <option value="Menunggu" <?= $filter_status === 'Menunggu' ? 'selected' : '' ?>>Menunggu</option>
                         <option value="Proses" <?= $filter_status === 'Proses' ? 'selected' : '' ?>>Diproses</option>
                         <option value="Selesai" <?= $filter_status === 'Selesai' ? 'selected' : '' ?>>Selesai</option>
                     </select>
-                    <input type="date" name="tanggal" value="<?= htmlspecialchars($filter_tanggal) ?>" class="input-field">
-                    <button type="submit" class="btn-primary px-4 py-2 rounded-xl flex items-center justify-center gap-2">
+                    <input type="date" name="tanggal" value="<?= htmlspecialchars($filter_tanggal) ?>" class="input-field text-sm">
+                    <button type="submit" class="btn-primary px-3 py-2 rounded-xl flex items-center justify-center gap-2 text-sm">
                         <i class="fas fa-filter"></i> Filter
                     </button>
                 </form>
             </div>
             
             <!-- Tabel Aspirasi -->
-            <div class="glass-card p-5 table-wrapper">
+            <div class="glass-card p-4 table-wrapper">
                 <table class="w-full text-sm">
                     <thead class="border-b border-white/10">
-                        <tr class="text-left">
-                            <th class="pb-3">ID</th>
-                            <th class="pb-3">NIS</th>
-                            <th class="pb-3">Siswa</th>
-                            <th class="pb-3">Kelas</th>
-                            <th class="pb-3">Kategori</th>
-                            <th class="pb-3">Lokasi</th>
-                            <th class="pb-3">Deskripsi</th>
-                            <th class="pb-3">Status</th>
-                            <th class="pb-3">Tanggal</th>
-                            <th class="pb-3">Aksi</th>
+                        <tr class="text-left text-gray-400 text-xs">
+                            <th class="pb-2">ID</th>
+                            <th class="pb-2">NIS</th>
+                            <th class="pb-2">Siswa</th>
+                            <th class="pb-2">Kelas</th>
+                            <th class="pb-2">Kategori</th>
+                            <th class="pb-2">Lokasi</th>
+                            <th class="pb-2">Deskripsi</th>
+                            <th class="pb-2">Status</th>
+                            <th class="pb-2">Tanggal</th>
+                            <th class="pb-2">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -394,16 +436,16 @@ $csrf_token = Security::generateCSRFToken();
                         <?php else: ?>
                             <?php foreach ($aspirasi_list as $a): ?>
                                 <tr class="border-b border-white/5 hover:bg-white/5">
-                                    <td class="py-3">#<?= $a['id_aspirasi'] ?></td>
-                                    <td class="py-3"><?= $a['nis'] ?></td>
-                                    <td class="py-3"><?= Security::escape($a['siswa_nama']) ?></td>
-                                    <td class="py-3"><?= Security::escape($a['kelas']) ?></td>
-                                    <td class="py-3"><?= Security::escape($a['ket_kategori']) ?></td>
-                                    <td class="py-3"><?= Security::escape($a['lokasi'] ?: '-') ?></td>
-                                    <td class="py-3 max-w-xs truncate" title="<?= Security::escape($a['ket']) ?>">
-                                        <?= substr(Security::escape($a['ket']), 0, 50) ?>...
+                                    <td class="py-2">#<?= $a['id_aspirasi'] ?></td>
+                                    <td class="py-2"><?= $a['nis'] ?></td>
+                                    <td class="py-2"><?= Security::escape($a['siswa_nama']) ?></td>
+                                    <td class="py-2"><?= Security::escape($a['kelas']) ?></td>
+                                    <td class="py-2"><?= Security::escape($a['ket_kategori']) ?></td>
+                                    <td class="py-2"><?= Security::escape($a['lokasi'] ?: '-') ?></td>
+                                    <td class="py-2 max-w-[200px] truncate" title="<?= Security::escape($a['ket']) ?>">
+                                        <?= substr(Security::escape($a['ket']), 0, 40) ?>...
                                     </td>
-                                    <td class="py-3">
+                                    <td class="py-2">
                                         <form method="POST" class="inline-block">
                                             <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
                                             <input type="hidden" name="action" value="update_status">
@@ -415,16 +457,16 @@ $csrf_token = Security::generateCSRFToken();
                                             </select>
                                         </form>
                                     </td>
-                                    <td class="py-3 text-xs"><?= date('d/m/Y', strtotime($a['created_at'])) ?></td>
-                                    <td class="py-3">
-                                        <button onclick="detailAspirasi(<?= $a['id_aspirasi'] ?>)" class="text-blue-400 mr-2 hover:text-blue-300">
+                                    <td class="py-2 text-xs"><?= date('d/m/Y', strtotime($a['created_at'])) ?></td>
+                                    <td class="py-2">
+                                        <button onclick="detailAspirasi(<?= $a['id_aspirasi'] ?>)" class="text-blue-400 mr-2 hover:text-blue-300 text-sm">
                                             <i class="fas fa-eye"></i>
                                         </button>
                                         <form method="POST" class="inline-block" onsubmit="return confirm('Yakin ingin menghapus pengaduan ini?')">
                                             <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
                                             <input type="hidden" name="action" value="delete_aspirasi">
                                             <input type="hidden" name="id_aspirasi" value="<?= $a['id_aspirasi'] ?>">
-                                            <button type="submit" class="text-red-400 hover:text-red-300">
+                                            <button type="submit" class="text-red-400 hover:text-red-300 text-sm">
                                                 <i class="fas fa-trash"></i>
                                             </button>
                                         </form>
@@ -440,9 +482,9 @@ $csrf_token = Security::generateCSRFToken();
     
     <!-- Modal Detail Aspirasi -->
     <div id="detailModal" class="modal">
-        <div class="glass-card w-full max-w-3xl mx-4 p-6 max-h-[90vh] overflow-y-auto">
+        <div class="glass-card w-full max-w-3xl mx-4 p-5 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-4">
-                <h2 class="text-xl font-bold flex items-center gap-2">
+                <h2 class="text-lg font-bold flex items-center gap-2">
                     <i class="fas fa-file-alt text-blue-400"></i> Detail Pengaduan
                 </h2>
                 <button onclick="closeModal('detailModal')" class="text-gray-400 hover:text-white text-2xl">&times;</button>
@@ -456,59 +498,6 @@ $csrf_token = Security::generateCSRFToken();
         </div>
     </div>
     
-    <script type="module">
-        import * as THREE from 'three';
-        
-        const container = document.getElementById('canvas-container');
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x0a0a2a);
-        
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.z = 30;
-        
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(window.devicePixelRatio);
-        container.appendChild(renderer.domElement);
-        
-        const particlesGeometry = new THREE.BufferGeometry();
-        const particlesCount = 1500;
-        const posArray = new Float32Array(particlesCount * 3);
-        for (let i = 0; i < particlesCount * 3; i += 3) {
-            posArray[i] = (Math.random() - 0.5) * 200;
-            posArray[i+1] = (Math.random() - 0.5) * 100;
-            posArray[i+2] = (Math.random() - 0.5) * 100 - 50;
-        }
-        particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
-        const particlesMaterial = new THREE.PointsMaterial({ size: 0.15, color: 0x667eea, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending });
-        const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
-        scene.add(particlesMesh);
-        
-        const ambientLight = new THREE.AmbientLight(0x404060);
-        scene.add(ambientLight);
-        const pointLight = new THREE.PointLight(0xffffff, 1);
-        pointLight.position.set(10, 10, 10);
-        scene.add(pointLight);
-        const pointLight2 = new THREE.PointLight(0x667eea, 0.5);
-        pointLight2.position.set(-5, 5, 10);
-        scene.add(pointLight2);
-        
-        let time = 0;
-        function animate() {
-            requestAnimationFrame(animate);
-            time += 0.005;
-            particlesMesh.rotation.y = time * 0.05;
-            renderer.render(scene, camera);
-        }
-        animate();
-        
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-    </script>
-    
     <script>
         // Charts
         const kategoriLabels = <?= json_encode(array_column($kategori_stats, 'ket_kategori')) ?>;
@@ -520,7 +509,7 @@ $csrf_token = Security::generateCSRFToken();
                 labels: kategoriLabels,
                 datasets: [{
                     data: kategoriData,
-                    backgroundColor: ['#667eea', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#ec4899'],
+                    backgroundColor: ['#667eea', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4'],
                     borderWidth: 0
                 }]
             },
@@ -528,38 +517,7 @@ $csrf_token = Security::generateCSRFToken();
                 responsive: true,
                 maintainAspectRatio: true,
                 plugins: {
-                    legend: { labels: { color: 'white', font: { size: 11 } } }
-                }
-            }
-        });
-        
-        const monthlyLabels = <?= json_encode(array_column($monthly_stats, 'bulan')) ?>;
-        const monthlyData = <?= json_encode(array_column($monthly_stats, 'total')) ?>;
-        
-        new Chart(document.getElementById('monthlyChart'), {
-            type: 'line',
-            data: {
-                labels: monthlyLabels.reverse(),
-                datasets: [{
-                    label: 'Jumlah Pengaduan',
-                    data: monthlyData.reverse(),
-                    borderColor: '#667eea',
-                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
-                    fill: true,
-                    tension: 0.4,
-                    pointBackgroundColor: '#764ba2',
-                    pointBorderColor: '#fff'
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: true,
-                plugins: {
-                    legend: { labels: { color: 'white' } }
-                },
-                scales: {
-                    y: { ticks: { color: 'white', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.1)' } },
-                    x: { ticks: { color: 'white' }, grid: { color: 'rgba(255,255,255,0.1)' } }
+                    legend: { labels: { color: '#9ca3af', font: { size: 10 } } }
                 }
             }
         });
@@ -572,6 +530,23 @@ $csrf_token = Security::generateCSRFToken();
         function closeModal(id) {
             document.getElementById(id).classList.remove('active');
             document.body.style.overflow = 'auto';
+        }
+        
+        function extractFeedbackText(feedback) {
+            // Extract text without photo link
+            if (!feedback) return '';
+            const photoMatch = feedback.match(/\n\n\[Bukti Foto:.*?\]/);
+            if (photoMatch) {
+                return feedback.replace(photoMatch[0], '');
+            }
+            return feedback;
+        }
+        
+        function extractFeedbackPhoto(feedback) {
+            // Extract photo path from feedback
+            if (!feedback) return null;
+            const match = feedback.match(/\[Bukti Foto: (.*?)\]/);
+            return match ? match[1] : null;
         }
         
         async function detailAspirasi(id) {
@@ -588,69 +563,83 @@ $csrf_token = Security::generateCSRFToken();
                     else if (data.aspirasi.status === 'Proses') statusIcon = '🔄';
                     else if (data.aspirasi.status === 'Selesai') statusIcon = '✅';
                     
+                    const feedbackText = extractFeedbackText(data.aspirasi.feedback);
+                    const feedbackPhoto = extractFeedbackPhoto(data.aspirasi.feedback);
+                    
                     document.getElementById('detailContent').innerHTML = `
                         <div class="space-y-4">
-                            <div class="grid md:grid-cols-2 gap-4">
+                            <div class="grid md:grid-cols-2 gap-3">
                                 <div>
-                                    <label class="text-gray-400 text-sm">ID Laporan</label>
-                                    <div class="font-semibold">#${data.aspirasi.id_pelaporan}</div>
+                                    <label class="text-gray-400 text-xs">ID Laporan</label>
+                                    <div class="font-semibold text-sm">#${data.aspirasi.id_aspirasi}</div>
                                 </div>
                                 <div>
-                                    <label class="text-gray-400 text-sm">Status</label>
-                                    <div><span class="status-badge ${statusClass}">${statusIcon} ${data.aspirasi.status}</span></div>
+                                    <label class="text-gray-400 text-xs">Status</label>
+                                    <div><span class="status-badge ${statusClass} text-xs">${statusIcon} ${data.aspirasi.status}</span></div>
                                 </div>
                                 <div>
-                                    <label class="text-gray-400 text-sm">NIS Siswa</label>
-                                    <div>${data.aspirasi.nis}</div>
+                                    <label class="text-gray-400 text-xs">NIS Siswa</label>
+                                    <div class="text-sm">${data.aspirasi.nis}</div>
                                 </div>
                                 <div>
-                                    <label class="text-gray-400 text-sm">Nama Siswa</label>
-                                    <div class="font-semibold">${data.aspirasi.siswa_nama}</div>
+                                    <label class="text-gray-400 text-xs">Nama Siswa</label>
+                                    <div class="font-semibold text-sm">${data.aspirasi.siswa_nama}</div>
                                 </div>
                                 <div>
-                                    <label class="text-gray-400 text-sm">Kelas</label>
-                                    <div>${data.aspirasi.kelas}</div>
+                                    <label class="text-gray-400 text-xs">Kelas</label>
+                                    <div class="text-sm">${data.aspirasi.kelas}</div>
                                 </div>
                                 <div>
-                                    <label class="text-gray-400 text-sm">Kategori</label>
-                                    <div>${data.aspirasi.ket_kategori}</div>
+                                    <label class="text-gray-400 text-xs">Kategori</label>
+                                    <div class="text-sm">${data.aspirasi.ket_kategori}</div>
                                 </div>
                                 <div>
-                                    <label class="text-gray-400 text-sm">Lokasi</label>
-                                    <div>${data.aspirasi.lokasi || '-'}</div>
+                                    <label class="text-gray-400 text-xs">Lokasi</label>
+                                    <div class="text-sm">${data.aspirasi.lokasi || '-'}</div>
                                 </div>
                                 <div>
-                                    <label class="text-gray-400 text-sm">Tanggal Pengaduan</label>
-                                    <div>${new Date(data.aspirasi.created_at).toLocaleString('id-ID')}</div>
+                                    <label class="text-gray-400 text-xs">Tanggal Pengaduan</label>
+                                    <div class="text-sm">${new Date(data.aspirasi.created_at).toLocaleString('id-ID')}</div>
                                 </div>
                             </div>
                             
                             <div>
-                                <label class="text-gray-400 text-sm">Deskripsi Pengaduan</label>
-                                <div class="bg-white/5 p-3 rounded-xl mt-1">${data.aspirasi.ket}</div>
+                                <label class="text-gray-400 text-xs">Deskripsi Pengaduan</label>
+                                <div class="bg-white/5 p-3 rounded-xl mt-1 text-sm">${data.aspirasi.ket}</div>
                             </div>
                             ${data.aspirasi.foto ? `
                             <div>
-                                <label class="text-gray-400 text-sm">Foto Bukti</label>
+                                <label class="text-gray-400 text-xs">Foto Bukti Pengaduan</label>
                                 <div class="mt-1">
-                                    <img src="../${data.aspirasi.foto}" class="max-w-full rounded-xl max-h-64 object-cover cursor-pointer" onclick="window.open('../${data.aspirasi.foto}', '_blank')">
+                                    <img src="../${data.aspirasi.foto}" class="max-w-full rounded-xl max-h-48 object-cover cursor-pointer" onclick="window.open('../${data.aspirasi.foto}', '_blank')">
                                 </div>
                             </div>
                             ` : ''}
                             <div>
-                                <label class="text-gray-400 text-sm">Feedback Admin</label>
-                                <div class="bg-purple-500/10 p-3 rounded-xl mt-1">
-                                    ${data.aspirasi.feedback ? data.aspirasi.feedback.replace(/\n/g, '<br>') : '<span class="text-gray-500">Belum ada feedback</span>'}
+                                <label class="text-gray-400 text-xs">Feedback Admin</label>
+                                <div class="bg-purple-500/10 p-3 rounded-xl mt-1 text-sm">
+                                    ${feedbackText ? feedbackText.replace(/\n/g, '<br>') : '<span class="text-gray-500">Belum ada feedback</span>'}
                                 </div>
+                                ${feedbackPhoto ? `
+                                <div class="mt-2">
+                                    <label class="text-gray-400 text-xs">Bukti Foto Feedback</label>
+                                    <div class="mt-1">
+                                        <img src="../${feedbackPhoto}" class="feedback-img" onclick="window.open('../${feedbackPhoto}', '_blank')">
+                                    </div>
+                                </div>
+                                ` : ''}
                             </div>
                             
-                            <form method="POST" class="mt-4">
+                            <form method="POST" enctype="multipart/form-data" class="mt-4">
                                 <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
                                 <input type="hidden" name="action" value="tambah_feedback">
                                 <input type="hidden" name="id_aspirasi" value="${id}">
-                                <label class="block text-gray-400 text-sm mb-2">Tambah/Edit Feedback</label>
-                                <textarea name="feedback" class="input-field mb-2" placeholder="Tulis feedback untuk siswa..." rows="3">${data.aspirasi.feedback || ''}</textarea>
-                                <button type="submit" class="btn-primary px-4 py-2 rounded-xl">Kirim Feedback</button>
+                                <label class="block text-gray-400 text-xs mb-2">Tambah/Edit Feedback</label>
+                                <textarea name="feedback" class="input-field mb-2 text-sm" placeholder="Tulis feedback untuk siswa..." rows="3">${feedbackText || ''}</textarea>
+                                <label class="block text-gray-400 text-xs mb-2">Upload Bukti Foto (Opsional)</label>
+                                <input type="file" name="feedback_foto" accept="image/*" class="input-field text-sm">
+                                <p class="text-gray-500 text-xs mt-1">Format: JPG, PNG, GIF, WEBP (Maks 2MB)</p>
+                                <button type="submit" class="btn-primary px-4 py-2 rounded-xl text-sm mt-3">Kirim Feedback</button>
                             </form>
                         </div>
                     `;

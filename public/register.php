@@ -1,6 +1,7 @@
 <?php
 /**
  * register.php - Halaman Registrasi Siswa PREMIUM
+ * Dengan efek 3D, Glassmorphism, dan validasi keamanan
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -84,7 +85,8 @@ $csrf_token = Security::generateCSRFToken();
     <script type="importmap">
         {
             "imports": {
-                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
             }
         }
     </script>
@@ -129,21 +131,36 @@ $csrf_token = Security::generateCSRFToken();
             transform: translateY(-2px);
             box-shadow: 0 10px 25px -5px rgba(102, 126, 234, 0.4);
         }
+        .custom-logo {
+            width: 50px;
+            height: 50px;
+            object-fit: contain;
+            border-radius: 12px;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeUp {
+            animation: fadeUp 0.5s ease-out forwards;
+        }
     </style>
 </head>
 <body class="flex items-center justify-center p-4 relative">
     <div id="canvas-container"></div>
     
     <div class="relative z-10 w-full max-w-md">
-        <div class="text-center mb-6">
-            <div class="w-16 h-16 bg-gradient-to-r from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                <i class="fas fa-user-plus text-white text-2xl"></i>
-            </div>
+        <div class="text-center mb-6 animate-fadeUp">
+            <!-- CUSTOM LOGO - Ganti dengan gambar sendiri -->
+            <img src="assets/logo.png" 
+                 alt="Logo SIPADU" 
+                 class="custom-logo mx-auto mb-3"
+                 onerror="this.src='https://placehold.co/50x50/667eea/white?text=S';this.onerror=null;">
             <h1 class="text-2xl font-bold text-white">Daftar Akun Siswa</h1>
             <p class="text-gray-400 text-sm mt-1">Bergabung untuk melaporkan pengaduan</p>
         </div>
         
-        <div class="glass-card p-6">
+        <div class="glass-card p-6 animate-fadeUp" style="animation-delay: 0.1s; opacity: 0; animation-fill-mode: forwards;">
             <?php if ($error): ?>
                 <div class="mb-4 p-3 rounded-lg bg-red-500/20 border border-red-500/50 text-red-300 text-sm">
                     <i class="fas fa-exclamation-circle mr-2"></i> <?= htmlspecialchars($error) ?>
@@ -190,12 +207,20 @@ $csrf_token = Security::generateCSRFToken();
                 
                 <div class="mb-3">
                     <label class="block text-gray-300 mb-1 text-sm">Password</label>
-                    <input type="password" name="password" required class="input-field w-full px-4 py-2 rounded-xl text-white" placeholder="Minimal 6 karakter">
+                    <div class="relative">
+                        <input type="password" name="password" id="password" required class="input-field w-full px-4 py-2 rounded-xl text-white" placeholder="Minimal 6 karakter, 1 huruf besar, 1 angka">
+                        <i class="fas fa-eye absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 cursor-pointer hover:text-blue-400 transition"
+                           onclick="togglePassword('password')"></i>
+                    </div>
                 </div>
                 
                 <div class="mb-4">
                     <label class="block text-gray-300 mb-1 text-sm">Konfirmasi Password</label>
-                    <input type="password" name="confirm_password" required class="input-field w-full px-4 py-2 rounded-xl text-white" placeholder="Ulangi password">
+                    <div class="relative">
+                        <input type="password" name="confirm_password" id="confirm_password" required class="input-field w-full px-4 py-2 rounded-xl text-white" placeholder="Ulangi password">
+                        <i class="fas fa-eye absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 cursor-pointer hover:text-blue-400 transition"
+                           onclick="togglePassword('confirm_password')"></i>
+                    </div>
                 </div>
                 
                 <button type="submit" class="btn-gradient w-full py-2 rounded-xl font-semibold text-white">
@@ -210,8 +235,31 @@ $csrf_token = Security::generateCSRFToken();
         </div>
     </div>
     
+    <script>
+        function togglePassword(fieldId) {
+            const input = document.getElementById(fieldId);
+            const icon = input.nextElementSibling;
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+    </script>
+    
     <script type="module">
         import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        
+        // ==============================================
+        // 3D MODEL - SAMA DENGAN INDEX.PHP
+        // ==============================================
+        const USE_GLB_MODEL = false;
+        const GLB_MODEL_PATH = 'models/your-model.glb';
         
         const container = document.getElementById('canvas-container');
         const scene = new THREE.Scene();
@@ -222,8 +270,10 @@ $csrf_token = Security::generateCSRFToken();
         
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
         container.appendChild(renderer.domElement);
         
+        // Particles
         const particlesGeometry = new THREE.BufferGeometry();
         const particlesCount = 1500;
         const posArray = new Float32Array(particlesCount * 3);
@@ -233,10 +283,37 @@ $csrf_token = Security::generateCSRFToken();
             posArray[i+2] = (Math.random() - 0.5) * 100 - 50;
         }
         particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
-        const particlesMaterial = new THREE.PointsMaterial({ size: 0.15, color: 0x667eea, transparent: true, opacity: 0.5 });
+        const particlesMaterial = new THREE.PointsMaterial({ size: 0.15, color: 0x667eea, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending });
         const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
         scene.add(particlesMesh);
         
+        // Main Model
+        let mainModel = null;
+        
+        if (USE_GLB_MODEL) {
+            const loader = new GLTFLoader();
+            loader.load(GLB_MODEL_PATH, (gltf) => {
+                mainModel = gltf.scene;
+                mainModel.scale.set(2, 2, 2);
+                mainModel.position.set(0, 0, 0);
+                scene.add(mainModel);
+            }, undefined, (error) => {
+                console.error('Error loading GLB:', error);
+                createDefaultModel();
+            });
+        } else {
+            createDefaultModel();
+        }
+        
+        function createDefaultModel() {
+            const geometry = new THREE.IcosahedronGeometry(2.5, 0);
+            const material = new THREE.MeshStandardMaterial({ color: 0x764ba2, roughness: 0.3, metalness: 0.7, emissive: 0x1a0a3a });
+            mainModel = new THREE.Mesh(geometry, material);
+            mainModel.scale.set(1.2, 1.2, 1.2);
+            scene.add(mainModel);
+        }
+        
+        // Lights
         const ambientLight = new THREE.AmbientLight(0x404060);
         scene.add(ambientLight);
         const pointLight = new THREE.PointLight(0xffffff, 1);
@@ -247,6 +324,12 @@ $csrf_token = Security::generateCSRFToken();
         function animate() {
             requestAnimationFrame(animate);
             time += 0.005;
+            
+            if (mainModel) {
+                mainModel.rotation.x = time * 0.5;
+                mainModel.rotation.y = time * 0.3;
+            }
+            
             particlesMesh.rotation.y = time * 0.05;
             renderer.render(scene, camera);
         }
