@@ -1,7 +1,6 @@
 <?php
 /**
  * export_excel.php - Export data ke Excel (CSV format)
- * Tanpa library tambahan
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -11,15 +10,16 @@ Security::requireAdmin();
 
 $db = getDB();
 
-// Filter parameters sama seperti di dashboard
+// Filter parameters
 $filter_kategori = $_GET['kategori'] ?? '';
 $filter_status = $_GET['status'] ?? '';
 $filter_tanggal = $_GET['tanggal'] ?? '';
 $search = $_GET['search'] ?? '';
 
 $sql = "
-    SELECT a.id_aspirasi, a.id_pelaporan, a.nis, s.nama as siswa_nama, s.kelas, 
-           k.ket_kategori, a.lokasi, a.ket, a.status, a.created_at
+    SELECT a.id_aspirasi, a.nis, s.nama as siswa_nama, s.kelas, 
+           k.ket_kategori, a.lokasi, a.ket, a.status, a.created_at,
+           a.foto, a.feedback
     FROM aspirasi a 
     JOIN siswa s ON a.nis = s.nis 
     JOIN kategori k ON a.id_kategori = k.id_kategori 
@@ -53,21 +53,24 @@ $stmt = $db->prepare($sql);
 $stmt->execute($params);
 $data = $stmt->fetchAll();
 
-// Set headers untuk download CSV
+// Set headers
 header('Content-Type: text/csv; charset=utf-8');
 header('Content-Disposition: attachment; filename="laporan_pengaduan_' . date('Y-m-d') . '.csv"');
 
-// Buat output
 $output = fopen('php://output', 'w');
 
 // Header kolom
-fputcsv($output, ['ID', 'ID Pelaporan', 'NIS', 'Nama Siswa', 'Kelas', 'Kategori', 'Lokasi', 'Deskripsi', 'Status', 'Tanggal']);
+fputcsv($output, ['ID', 'NIS', 'Nama Siswa', 'Kelas', 'Kategori', 'Lokasi', 'Deskripsi', 'Status', 'Tanggal', 'Foto Bukti', 'Feedback']);
 
-// Data
 foreach ($data as $row) {
+    // Extract feedback tanpa foto
+    $cleanFeedback = $row['feedback'];
+    if ($cleanFeedback) {
+        $cleanFeedback = preg_replace('/\n\n\[Bukti Foto:.*?\]/', '', $cleanFeedback);
+    }
+    
     fputcsv($output, [
         $row['id_aspirasi'],
-        $row['id_pelaporan'],
         $row['nis'],
         $row['siswa_nama'],
         $row['kelas'],
@@ -75,7 +78,9 @@ foreach ($data as $row) {
         $row['lokasi'] ?? '',
         $row['ket'],
         $row['status'],
-        date('d/m/Y H:i', strtotime($row['created_at']))
+        date('d/m/Y H:i', strtotime($row['created_at'])),
+        $row['foto'] ?? '',
+        $cleanFeedback ?? ''
     ]);
 }
 

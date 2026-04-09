@@ -2,6 +2,7 @@
 /**
  * index.php - Halaman Beranda PREMIUM FINAL
  * Dengan fitur lengkap: Pagination, Detail Modal, WA Button, Progres, GLB Model
+ * Tambahan: Section Layanan & Menu Tentang di Navbar
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -45,7 +46,8 @@ $total_pages = ceil($total_data / $limit);
 
 // Ambil pengaduan selesai dengan pagination
 $stmt = $db->prepare("
-    SELECT a.*, k.ket_kategori 
+    SELECT a.id_aspirasi, a.nis, a.lokasi, a.ket, a.foto, a.status, a.feedback, a.created_at,
+           k.ket_kategori 
     FROM aspirasi a 
     JOIN kategori k ON a.id_kategori = k.id_kategori 
     WHERE a.status = 'Selesai'
@@ -134,13 +136,11 @@ $pengaduan_selesai = $stmt->fetchAll();
             justify-content: center;
             font-weight: bold;
         }
-        /* Logo styling */
         .custom-logo {
             width: 50px;
             height: 40px;
             object-fit: contain;
         }
-        /* Floating WA Button */
         .wa-button {
             position: fixed;
             bottom: 30px;
@@ -165,7 +165,6 @@ $pengaduan_selesai = $stmt->fetchAll();
             font-size: 32px;
             color: white;
         }
-        /* Modal Detail */
         .modal {
             display: none;
             position: fixed;
@@ -199,7 +198,6 @@ $pengaduan_selesai = $stmt->fetchAll();
             border-radius: 10px;
             transition: width 0.5s ease;
         }
-        /* Social links */
         .social-link {
             transition: all 0.3s ease;
             display: inline-flex;
@@ -210,6 +208,15 @@ $pengaduan_selesai = $stmt->fetchAll();
             color: #667eea;
             transform: translateY(-2px);
         }
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-Menunggu { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+        .status-Proses { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+        .status-Selesai { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
     </style>
 </head>
 <body class="text-white">
@@ -231,7 +238,7 @@ $pengaduan_selesai = $stmt->fetchAll();
             <img src="assets/logo.png" 
                  alt="Logo Waduh!" 
                  class="custom-logo"
-                 onerror="this.src='https://placehold.co/40x40/667eea/white?text=S'">
+                 onerror="this.src='https://placehold.co/40x40/667eea/white?text=W'">
             <div>
                 <span class="font-bold text-2xl">Waduh!</span>
                 <span class="text-sm text-gray-300 ml-2 hidden md:inline">| Sistem Pengaduan Sarana</span>
@@ -240,6 +247,7 @@ $pengaduan_selesai = $stmt->fetchAll();
         
         <div class="hidden md:flex space-x-8">
             <a href="#home" class="hover:text-blue-400 transition">Beranda</a>
+            <a href="#layanan" class="hover:text-blue-400 transition">Tentang</a>
             <a href="#features" class="hover:text-blue-400 transition">Fitur</a>
             <a href="#stats" class="hover:text-blue-400 transition">Statistik</a>
             <a href="#reports" class="hover:text-blue-400 transition">Pengaduan</a>
@@ -307,7 +315,7 @@ $pengaduan_selesai = $stmt->fetchAll();
     </div>
 </section>
 
-<!-- Stats Section dengan Progres Pengaduan -->
+<!-- Stats Section -->
 <section id="stats" class="py-16 px-6">
     <div class="container mx-auto">
         <div class="grid md:grid-cols-4 gap-6 mb-8">
@@ -338,6 +346,73 @@ $pengaduan_selesai = $stmt->fetchAll();
                 <div class="flex justify-between text-xs text-gray-400 mt-2">
                     <span>Belum: <?= $total_pengaduan - $total_selesai ?></span>
                     <span>Selesai: <?= $total_selesai ?></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================== -->
+<!-- LAYANAN & INFORMASI SECTION (TENTANG KAMI) -->
+<!-- ============================================== -->
+<section id="layanan" class="py-20 px-6">
+    <div class="container mx-auto">
+        <div class="glass-card p-8 md:p-12" data-aos="fade-up">
+            <div class="flex flex-col md:flex-row gap-10 items-center">
+                
+                <!-- Gambar/Ilustrasi di kiri -->
+                <div class="md:w-1/2 flex justify-center" data-aos="fade-right" data-aos-duration="1000">
+                    <div class="relative w-full max-w-md aspect-square bg-gradient-to-br from-blue-500/10 to-purple-600/10 rounded-3xl flex items-center justify-center">
+                        <div class="text-center">
+                            <i class="fas fa-headset text-7xl text-blue-400 mb-4"></i>
+                            <i class="fas fa-chalkboard-user text-5xl text-purple-400 block"></i>
+                            <i class="fas fa-school text-3xl text-green-400 mt-4"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Teks di kanan -->
+                <div class="md:w-1/2" data-aos="fade-left" data-aos-duration="1000">
+                    <div class="inline-block px-4 py-1 rounded-full bg-blue-500/20 text-blue-400 text-sm mb-4">
+                        <i class="fas fa-info-circle mr-1"></i> Tentang Kami
+                    </div>
+                    <h2 class="text-3xl md:text-4xl font-bold mb-4">
+                        Apa Saja Layanan Yang Tersedia di <span class="gradient-text">Waduh!</span>?
+                    </h2>
+                    <p class="text-gray-300 mb-4 leading-relaxed">
+                        Waduh! menyediakan platform pengaduan sarana dan prasarana sekolah yang cepat, transparan, dan responsif. 
+                        Kami hadir untuk memastikan setiap keluhan siswa didengar dan ditindaklanjuti dengan baik.
+                    </p>
+                    <p class="text-gray-300 mb-4 leading-relaxed">
+                        Selain sebagai pusat pengaduan, Waduh! juga merupakan pusat informasi bagi:
+                    </p>
+                    <ul class="space-y-3 mb-6">
+                        <li class="flex items-center gap-3">
+                            <div class="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-user-graduate text-white text-sm"></i>
+                            </div>
+                            <span class="text-gray-300">Siswa Aktif</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <div class="w-8 h-8 bg-gradient-to-r from-green-500 to-teal-600 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-users text-white text-sm"></i>
+                            </div>
+                            <span class="text-gray-300">Alumni</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <div class="w-8 h-8 bg-gradient-to-r from-orange-500 to-red-600 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-building text-white text-sm"></i>
+                            </div>
+                            <span class="text-gray-300">Masyarakat Umum</span>
+                        </li>
+                    </ul>
+                    <div class="bg-white/5 p-4 rounded-xl border-l-4 border-blue-500">
+                        <p class="text-gray-300 text-sm italic">
+                            <i class="fas fa-quote-left text-blue-400 mr-2"></i>
+                            Kami akan berusaha memberikan pelayanan dan informasi yang tepat sesuai dengan permintaan dan kebutuhan. 
+                            Hal-hal lain yang tidak dapat diselesaikan langsung akan kami arahkan ke unit terkait yang ada di sekolah.
+                        </p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -377,7 +452,7 @@ $pengaduan_selesai = $stmt->fetchAll();
     </div>
 </section>
 
-<!-- Recent Reports Section dengan Pagination & Detail Modal -->
+<!-- Recent Reports Section dengan Pagination -->
 <section id="reports" class="py-20 px-6">
     <div class="container mx-auto">
         <div class="glass-card p-8" data-aos="fade-up">
@@ -502,9 +577,8 @@ $pengaduan_selesai = $stmt->fetchAll();
     
     AOS.init({ once: true, duration: 800 });
     
-    // Pilihan: 'default' (Three.js native) atau 'glb' (file eksternal)
-    const USE_GLB_MODEL = true; // Set ke true jika pakai file GLB
-    const GLB_MODEL_PATH = 'models/LogoSMK7syarel.glb'; // Ganti dengan path file GLB Anda
+    const USE_GLB_MODEL = true;
+    const GLB_MODEL_PATH = 'models/LogoSMK7syarel.glb';
     
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
@@ -537,7 +611,6 @@ $pengaduan_selesai = $stmt->fetchAll();
     let mainModel = null;
     
     if (USE_GLB_MODEL) {
-        // Load GLB model
         const loader = new GLTFLoader();
         loader.load(GLB_MODEL_PATH, 
             (gltf) => {
@@ -551,7 +624,6 @@ $pengaduan_selesai = $stmt->fetchAll();
             },
             (error) => {
                 console.error('Error loading GLB model:', error);
-                // Fallback ke model default
                 createDefaultModel();
             }
         );
@@ -607,7 +679,6 @@ $pengaduan_selesai = $stmt->fetchAll();
 </script>
 
 <script>
-    // Modal functions
     function openModal() {
         document.getElementById('detailModal').classList.add('active');
         document.body.style.overflow = 'hidden';
@@ -616,6 +687,21 @@ $pengaduan_selesai = $stmt->fetchAll();
     function closeModal() {
         document.getElementById('detailModal').classList.remove('active');
         document.body.style.overflow = 'auto';
+    }
+    
+    function extractFeedbackText(feedback) {
+        if (!feedback) return '';
+        const photoMatch = feedback.match(/\n\n\[Bukti Foto:.*?\]/);
+        if (photoMatch) {
+            return feedback.replace(photoMatch[0], '');
+        }
+        return feedback;
+    }
+    
+    function extractFeedbackPhoto(feedback) {
+        if (!feedback) return null;
+        const match = feedback.match(/\[Bukti Foto: (.*?)\]/);
+        return match ? match[1] : null;
     }
     
     async function showDetail(id) {
@@ -628,11 +714,24 @@ $pengaduan_selesai = $stmt->fetchAll();
         `;
         
         try {
-            const response = await fetch(`get_aspirasi_detail.php?id=${id}`);
+            <?php if ($isLoggedIn): ?>
+                const response = await fetch(`get_aspirasi_detail.php?id=${id}`);
+            <?php else: ?>
+                const response = await fetch(`get_publik_detail.php?id=${id}`);
+            <?php endif; ?>
             const data = await response.json();
             
             if (data.success) {
-                document.getElementById('detailContent').innerHTML = `
+                const statusClass = 'status-' + data.aspirasi.status;
+                let statusIcon = '';
+                if (data.aspirasi.status === 'Menunggu') statusIcon = '⏳';
+                else if (data.aspirasi.status === 'Proses') statusIcon = '🔄';
+                else if (data.aspirasi.status === 'Selesai') statusIcon = '✅';
+                
+                const feedbackText = extractFeedbackText(data.aspirasi.feedback);
+                const feedbackPhoto = extractFeedbackPhoto(data.aspirasi.feedback);
+                
+                let html = `
                     <div class="space-y-4">
                         <div class="grid md:grid-cols-2 gap-4">
                             <div>
@@ -641,8 +740,12 @@ $pengaduan_selesai = $stmt->fetchAll();
                             </div>
                             <div>
                                 <label class="text-gray-400 text-sm">Status</label>
-                                <div><span class="status-badge status-${data.aspirasi.status}">${data.aspirasi.status}</span></div>
+                                <div><span class="status-badge ${statusClass}">${statusIcon} ${data.aspirasi.status}</span></div>
                             </div>
+                `;
+                
+                <?php if ($isLoggedIn): ?>
+                    html += `
                             <div>
                                 <label class="text-gray-400 text-sm">NIS Siswa</label>
                                 <div>${data.aspirasi.nis}</div>
@@ -655,6 +758,17 @@ $pengaduan_selesai = $stmt->fetchAll();
                                 <label class="text-gray-400 text-sm">Kelas</label>
                                 <div>${data.aspirasi.kelas}</div>
                             </div>
+                    `;
+                <?php else: ?>
+                    html += `
+                            <div>
+                                <label class="text-gray-400 text-sm">Pelapor</label>
+                                <div class="font-semibold">Siswa Anonim</div>
+                            </div>
+                    `;
+                <?php endif; ?>
+                
+                html += `
                             <div>
                                 <label class="text-gray-400 text-sm">Kategori</label>
                                 <div>${data.aspirasi.ket_kategori}</div>
@@ -673,29 +787,46 @@ $pengaduan_selesai = $stmt->fetchAll();
                             <label class="text-gray-400 text-sm">Deskripsi Pengaduan</label>
                             <div class="bg-white/5 p-3 rounded-xl mt-1">${data.aspirasi.ket}</div>
                         </div>
-                        
-                        ${data.aspirasi.foto ? `
+                `;
+                
+                if (data.aspirasi.foto) {
+                    html += `
                         <div>
                             <label class="text-gray-400 text-sm">Foto Bukti</label>
                             <div class="mt-1">
                                 <img src="../${data.aspirasi.foto}" class="max-w-full rounded-xl max-h-64 object-cover cursor-pointer" onclick="window.open('../${data.aspirasi.foto}', '_blank')">
                             </div>
                         </div>
-                        ` : ''}
-                        
+                    `;
+                }
+                
+                html += `
                         <div>
                             <label class="text-gray-400 text-sm">Feedback Admin</label>
                             <div class="bg-purple-500/10 p-3 rounded-xl mt-1">
-                                ${data.aspirasi.feedback ? data.aspirasi.feedback.replace(/\n/g, '<br>') : '<span class="text-gray-500">Belum ada feedback</span>'}
+                                ${feedbackText ? feedbackText.replace(/\n/g, '<br>') : '<span class="text-gray-500">Belum ada feedback</span>'}
                             </div>
+                `;
+                
+                if (feedbackPhoto) {
+                    html += `
+                            <div class="mt-2">
+                                <img src="../${feedbackPhoto}" class="max-w-32 max-h-32 rounded-lg cursor-pointer" onclick="window.open('../${feedbackPhoto}', '_blank')">
+                            </div>
+                    `;
+                }
+                
+                html += `
                         </div>
                     </div>
                 `;
+                
+                document.getElementById('detailContent').innerHTML = html;
             } else {
                 document.getElementById('detailContent').innerHTML = `
                     <div class="text-center py-8 text-red-400">
                         <i class="fas fa-exclamation-triangle text-4xl mb-2"></i>
-                        <p>Gagal memuat detail pengaduan</p>
+                        <p>${data.error || 'Gagal memuat detail pengaduan'}</p>
                     </div>
                 `;
             }
@@ -717,17 +848,5 @@ $pengaduan_selesai = $stmt->fetchAll();
         if (e.target === document.getElementById('detailModal')) closeModal();
     });
 </script>
-
-<style>
-    .status-badge {
-        padding: 4px 12px;
-        border-radius: 20px;
-        font-size: 12px;
-        font-weight: 600;
-    }
-    .status-Menunggu { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
-    .status-Proses { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
-    .status-Selesai { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
-</style>
 </body>
 </html>
