@@ -3,19 +3,24 @@
  * get_aspirasi_detail.php - API untuk mengambil detail aspirasi
  */
 
+// Matikan error reporting untuk output bersih
+error_reporting(0);
+ini_set('display_errors', 0);
+
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/security.php';
 
 header('Content-Type: application/json');
 
+// Cek login
 if (!Security::isLoggedIn()) {
-    echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+    echo json_encode(['success' => false, 'error' => 'Unauthorized. Silakan login terlebih dahulu.']);
     exit();
 }
 
 $id = (int)($_GET['id'] ?? 0);
 if (!$id) {
-    echo json_encode(['success' => false, 'error' => 'ID required']);
+    echo json_encode(['success' => false, 'error' => 'ID pengaduan tidak ditemukan.']);
     exit();
 }
 
@@ -35,17 +40,23 @@ try {
     $aspirasi = $stmt->fetch(PDO::FETCH_ASSOC);
     
     if (!$aspirasi) {
-        echo json_encode(['success' => false, 'error' => 'Not found']);
+        echo json_encode(['success' => false, 'error' => 'Data tidak ditemukan. ID: ' . $id]);
         exit();
     }
     
     // Clean up data for JSON
     $aspirasi['ket'] = htmlspecialchars_decode($aspirasi['ket']);
     $aspirasi['feedback'] = htmlspecialchars_decode($aspirasi['feedback']);
+    $aspirasi['siswa_nama'] = htmlspecialchars($aspirasi['siswa_nama'] ?? 'Tidak diketahui');
+    $aspirasi['kelas'] = htmlspecialchars($aspirasi['kelas'] ?? '-');
+    $aspirasi['ket_kategori'] = htmlspecialchars($aspirasi['ket_kategori'] ?? '-');
+    $aspirasi['lokasi'] = htmlspecialchars($aspirasi['lokasi'] ?? '-');
     
     echo json_encode(['success' => true, 'aspirasi' => $aspirasi]);
     
+} catch (PDOException $e) {
+    echo json_encode(['success' => false, 'error' => 'Database error: ' . $e->getMessage()]);
 } catch (Exception $e) {
-    echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+    echo json_encode(['success' => false, 'error' => 'Error: ' . $e->getMessage()]);
 }
 ?>
