@@ -1,7 +1,7 @@
 <?php
 /**
  * dashboard_siswa.php - Dashboard Siswa IMPROVED
- * Tanpa 3D background, dengan logo, teks putih jelas
+ * Dengan cek status verifikasi - belum verifikasi tidak bisa buat pengaduan
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -16,8 +16,31 @@ $security = new Security($db);
 $success = '';
 $error = '';
 
-// Proses tambah pengaduan
+// Cek status verifikasi siswa
+$stmt = $db->prepare("SELECT status_verifikasi, nama, kelas FROM siswa WHERE nis = ?");
+$stmt->execute([$nis]);
+$siswa = $stmt->fetch();
+
+if (!$siswa) {
+    // Jika data siswa tidak ditemukan
+    session_destroy();
+    header('Location: login.php?error=Akun tidak ditemukan');
+    exit();
+}
+
+$status_verifikasi = $siswa['status_verifikasi'] ?? 'menunggu';
+
+// ==============================================
+// PROSES TAMBAH PENGADUAN (HANYA JIKA TERVERIFIKASI)
+// ==============================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'tambah_pengaduan') {
+    // Cek apakah sudah terverifikasi
+    if ($status_verifikasi !== 'terverifikasi') {
+        $_SESSION['form_error'] = 'Akun Anda belum diverifikasi oleh admin. Silakan tunggu verifikasi terlebih dahulu.';
+        header('Location: ' . $_SERVER['PHP_SELF']);
+        exit();
+    }
+    
     try {
         Security::verifyCSRFToken($_POST['csrf_token'] ?? '');
         $security->checkRateLimit($nis);
@@ -73,15 +96,10 @@ if (isset($_SESSION['form_error'])) {
     unset($_SESSION['form_error']);
 }
 
-// Get siswa info
-$stmt = $db->prepare("SELECT * FROM siswa WHERE nis = ?");
-$stmt->execute([$nis]);
-$siswa = $stmt->fetch();
-
 // Get kategori list
 $kategori_list = $db->query("SELECT * FROM kategori ORDER BY id_kategori")->fetchAll();
 
-// Ambil data aspirasi user
+// Ambil data aspirasi user (hanya jika terverifikasi atau sudah punya data)
 $stmt = $db->prepare("
     SELECT a.*, k.ket_kategori 
     FROM aspirasi a 
@@ -135,6 +153,14 @@ $csrf_token = Security::generateCSRFToken();
         .btn-primary:hover {
             transform: translateY(-2px);
             box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+        .btn-disabled {
+            background: #4a5568;
+            cursor: not-allowed;
+        }
+        .btn-disabled:hover {
+            transform: none;
+            box-shadow: none;
         }
         .status-badge {
             padding: 4px 12px;
@@ -214,6 +240,9 @@ $csrf_token = Security::generateCSRFToken();
             cursor: pointer;
             margin-top: 8px;
         }
+        .warning-banner {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+        }
     </style>
 </head>
 <body class="relative">
@@ -225,7 +254,7 @@ $csrf_token = Security::generateCSRFToken();
                     <img src="assets/logo.png" 
                          alt="Logo" 
                          class="custom-logo"
-                         onerror="this.src='https://placehold.co/35x35/667eea/white?text=S'">
+                         onerror="this.src='https://placehold.co/35x35/667eea/white?text=W'">
                     <div>
                         <span class="font-bold text-lg text-white">Waduh!</span>
                         <span class="text-xs text-gray-400 ml-2">Siswa Panel</span>
@@ -244,6 +273,34 @@ $csrf_token = Security::generateCSRFToken();
         </nav>
         
         <main class="container mx-auto px-4 py-6">
+            
+            <!-- ============================================== -->
+            <!-- WARNING BANNER - Jika Belum Terverifikasi -->
+            <!-- ============================================== -->
+            <?php if ($status_verifikasi === 'menunggu'): ?>
+                <div class="mb-6 p-4 rounded-xl warning-banner text-white">
+                    <div class="flex items-center gap-3">
+                        <i class="fas fa-clock fa-spin text-2xl"></i>
+                        <div class="flex-1">
+                            <h3 class="font-bold">Akun Anda Menunggu Verifikasi</h3>
+                            <p class="text-sm opacity-90">Akun Anda sedang dalam proses verifikasi oleh admin. Anda belum dapat membuat pengaduan baru sampai akun diverifikasi.</p>
+                        </div>
+                        <i class="fas fa-shield-alt text-3xl opacity-50"></i>
+                    </div>
+                </div>
+            <?php elseif ($status_verifikasi === 'ditolak'): ?>
+                <div class="mb-6 p-4 rounded-xl bg-red-600 text-white">
+                    <div class="flex items-center gap-3">
+                        <i class="fas fa-times-circle text-2xl"></i>
+                        <div class="flex-1">
+                            <h3 class="font-bold">Akun Ditolak</h3>
+                            <p class="text-sm opacity-90">Maaf, pendaftaran Anda ditolak oleh admin. Silakan hubungi admin sekolah untuk informasi lebih lanjut.</p>
+                        </div>
+                        <i class="fas fa-frown text-3xl opacity-50"></i>
+                    </div>
+                </div>
+            <?php endif; ?>
+            
             <!-- Welcome Section -->
             <div class="mb-6 text-center">
                 <h1 class="text-2xl md:text-3xl font-bold mb-2 text-white">
@@ -276,11 +333,17 @@ $csrf_token = Security::generateCSRFToken();
                 </div>
             </div>
             
-            <!-- Tombol Buat Pengaduan -->
+            <!-- Tombol Buat Pengaduan (Disabled jika belum terverifikasi) -->
             <div class="mb-6">
-                <button onclick="openModal('tambahModal')" class="btn-primary px-5 py-2 rounded-xl font-semibold flex items-center gap-2 text-sm">
-                    <i class="fas fa-plus"></i> Buat Pengaduan Baru
-                </button>
+                <?php if ($status_verifikasi === 'terverifikasi'): ?>
+                    <button onclick="openModal('tambahModal')" class="btn-primary px-5 py-2 rounded-xl font-semibold flex items-center gap-2 text-sm">
+                        <i class="fas fa-plus"></i> Buat Pengaduan Baru
+                    </button>
+                <?php else: ?>
+                    <button class="btn-disabled px-5 py-2 rounded-xl font-semibold flex items-center gap-2 text-sm text-white opacity-50 cursor-not-allowed" disabled>
+                        <i class="fas fa-lock"></i> Buat Pengaduan Baru (Terverifikasi Dulu)
+                    </button>
+                <?php endif; ?>
             </div>
             
             <!-- Alert Messages -->
@@ -362,7 +425,8 @@ $csrf_token = Security::generateCSRFToken();
         </main>
     </div>
     
-    <!-- Modal Tambah Pengaduan -->
+    <!-- Modal Tambah Pengaduan (Hanya muncul jika terverifikasi) -->
+    <?php if ($status_verifikasi === 'terverifikasi'): ?>
     <div id="tambahModal" class="modal">
         <div class="glass-card w-full max-w-lg mx-4 p-5 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-3">
@@ -413,6 +477,7 @@ $csrf_token = Security::generateCSRFToken();
             </form>
         </div>
     </div>
+    <?php endif; ?>
     
     <!-- Modal Detail Laporan Selesai -->
     <div id="detailModal" class="modal">

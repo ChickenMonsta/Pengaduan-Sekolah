@@ -2,7 +2,7 @@
 /**
  * index.php - Halaman Beranda PREMIUM FINAL
  * Dengan fitur lengkap: Pagination, Detail Modal, WA Button, Progres, GLB Model
- * Tambahan: Section Layanan & Menu Tentang di Navbar
+ * Tambahan: Foto Profil di Navbar untuk user yang login
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -58,6 +58,14 @@ $stmt->bindValue(1, $limit, PDO::PARAM_INT);
 $stmt->bindValue(2, $offset, PDO::PARAM_INT);
 $stmt->execute();
 $pengaduan_selesai = $stmt->fetchAll();
+
+// Ambil foto profil untuk siswa yang login
+$foto_profil = null;
+if ($isLoggedIn && $userRole === 'siswa') {
+    $stmt = $db->prepare("SELECT foto_profil FROM siswa WHERE nis = ?");
+    $stmt->execute([$_SESSION['user_id']]);
+    $foto_profil = $stmt->fetchColumn();
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -256,13 +264,30 @@ $pengaduan_selesai = $stmt->fetchAll();
         <div class="flex space-x-3">
             <?php if ($isLoggedIn): ?>
                 <div class="flex items-center gap-3">
-                    <div class="user-avatar">
-                        <?= strtoupper(substr($userName, 0, 1)) ?>
-                    </div>
+                    <!-- Foto Profil -->
+                    <?php if ($userRole === 'siswa' && $foto_profil && file_exists(__DIR__ . '/../' . $foto_profil)): ?>
+                        <img src="<?= $foto_profil ?>" 
+                             alt="Foto Profil" 
+                             class="w-10 h-10 rounded-full object-cover border-2 border-blue-500">
+                    <?php elseif ($userRole === 'siswa'): ?>
+                        <div class="user-avatar">
+                            <?= strtoupper(substr($userName, 0, 1)) ?>
+                        </div>
+                    <?php elseif ($userRole === 'admin'): ?>
+                        <div class="user-avatar bg-gradient-to-r from-red-500 to-pink-600">
+                            <i class="fas fa-crown text-white text-sm"></i>
+                        </div>
+                    <?php else: ?>
+                        <div class="user-avatar">
+                            <i class="fas fa-user text-white text-sm"></i>
+                        </div>
+                    <?php endif; ?>
+                    
                     <div class="hidden sm:block">
                         <div class="text-sm font-semibold"><?= htmlspecialchars($userName) ?></div>
                         <div class="text-xs text-gray-400"><?= $userRole === 'admin' ? 'Administrator' : 'Siswa' ?></div>
                     </div>
+                    
                     <?php if ($userRole === 'admin'): ?>
                         <a href="dashboard_admin.php" class="px-4 py-2 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 transition">
                             <i class="fas fa-tachometer-alt"></i> Dashboard

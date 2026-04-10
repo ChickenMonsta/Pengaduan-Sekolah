@@ -364,6 +364,16 @@ $csrf_token = Security::generateCSRFToken();
                         <span class="text-xs text-gray-400 ml-2">Panel Administrator</span>
                     </div>
                 </div>
+
+                <a href="verifikasi_siswa.php" class="px-4 py-2 rounded-xl bg-green-500/20 hover:bg-green-500/30 transition text-sm text-white">
+    <i class="fas fa-user-check"></i> Verifikasi
+</a>
+<a href="kategori.php" class="px-4 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 transition text-sm text-white">
+    <i class="fas fa-tags"></i> Kategori
+</a>
+<a href="kelas.php" class="px-4 py-2 rounded-xl bg-yellow-500/20 hover:bg-yellow-500/30 transition text-sm text-white">
+    <i class="fas fa-building"></i> Kelas
+</a>
                 
                 <!-- User Info dan Logout -->
                 <div class="flex items-center space-x-4">
