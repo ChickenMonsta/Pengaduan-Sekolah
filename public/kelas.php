@@ -10,10 +10,6 @@ $security = new Security($db);
 $success = '';
 $error = '';
 
-// ==============================================
-// PROSES CRUD KELAS
-// ==============================================
-
 // CREATE
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'tambah') {
     try {

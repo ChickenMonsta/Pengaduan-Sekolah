@@ -17,7 +17,7 @@ $success = '';
 $error = '';
 
 // Cek status verifikasi siswa
-$stmt = $db->prepare("SELECT status_verifikasi, nama, kelas FROM siswa WHERE nis = ?");
+$stmt = $db->prepare("SELECT status_verifikasi, nama, kelas, no_hp FROM siswa WHERE nis = ?");
 $stmt->execute([$nis]);
 $siswa = $stmt->fetch();
 
@@ -48,6 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $id_kategori = (int)$_POST['id_kategori'];
         $lokasi = Security::sanitize($_POST['lokasi']);
         $ket = Security::sanitize($_POST['ket']);
+        $no_hp = Security::sanitize($_POST['no_hp']);
         
         if (empty($ket)) {
             throw new Exception('Deskripsi pengaduan wajib diisi');
@@ -67,10 +68,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         }
         
         $stmt = $db->prepare("
-            INSERT INTO aspirasi (nis, id_kategori, lokasi, ket, foto, status, created_at) 
-            VALUES (?, ?, ?, ?, ?, 'Menunggu', NOW())
+            INSERT INTO aspirasi (nis, id_kategori, lokasi, ket, no_hp, foto, status, created_at) 
+            VALUES (?, ?, ?, ?, ?, ?, 'Menunggu', NOW())
         ");
-        $stmt->execute([$nis, $id_kategori, $lokasi, $ket, $foto_path]);
+        $stmt->execute([$nis, $id_kategori, $lokasi, $ket, $no_hp, $foto_path]);
         
         $last_id = $db->lastInsertId();
         $security->logActivity('siswa', $nis, 'TAMBAH_ASPIRASI', "ID: $last_id");
@@ -392,6 +393,11 @@ $csrf_token = Security::generateCSRFToken();
                                                 <i class="fas fa-location-dot"></i> <?= Security::escape($aspirasi['lokasi']) ?>
                                             </div>
                                         <?php endif; ?>
+                                        <?php if ($aspirasi['no_hp']): ?>
+                                            <div class="text-xs text-gray-400 mb-1">
+                                                <i class="fab fa-whatsapp"></i> <?= Security::escape($aspirasi['no_hp']) ?>
+                                            </div>
+                                        <?php endif; ?>
                                         <p class="text-gray-300 text-sm"><?= nl2br(Security::escape($aspirasi['ket'])) ?></p>
                                         
                                         <?php if ($aspirasi['foto']): ?>
@@ -453,6 +459,12 @@ $csrf_token = Security::generateCSRFToken();
                 <div class="mb-3">
                     <label class="block text-gray-300 mb-1 text-xs">Lokasi (Opsional)</label>
                     <input type="text" name="lokasi" class="input-field text-sm" placeholder="Contoh: Ruang Kelas XII RPL 1">
+                </div>
+
+                <div class="mb-3">
+                    <label class="block text-gray-300 mb-1 text-xs">No HP (Opsional)</label>
+                    <input type="text" name="no_hp" class="input-field text-sm" placeholder="Contoh: 081234567890">
+                    <p class="text-gray-500 text-xs mt-1">Kosongkan jika tidak ingin mencantumkan nomor HP</p>
                 </div>
                 
                 <div class="mb-3">
@@ -587,6 +599,9 @@ $csrf_token = Security::generateCSRFToken();
                     const feedbackPhoto = extractFeedbackPhoto(data.aspirasi.feedback);
                     const cleanFeedback = data.aspirasi.feedback ? data.aspirasi.feedback.replace(/\n\n\[Bukti Foto:.*?\]/, '') : '';
                     
+                    let noHpDisplay = data.aspirasi.no_hp ? 
+                        `<i class="fab fa-whatsapp"></i> ${data.aspirasi.no_hp}` : '-';
+                    
                     document.getElementById('detailContent').innerHTML = `
                         <div class="space-y-3">
                             <div class="grid md:grid-cols-2 gap-2">
@@ -595,6 +610,7 @@ $csrf_token = Security::generateCSRFToken();
                                 <div><label class="text-gray-400 text-xs">NIS Siswa</label><div class="text-sm text-white">${data.aspirasi.nis}</div></div>
                                 <div><label class="text-gray-400 text-xs">Nama Siswa</label><div class="font-semibold text-sm text-white">${data.aspirasi.siswa_nama}</div></div>
                                 <div><label class="text-gray-400 text-xs">Kelas</label><div class="text-sm text-white">${data.aspirasi.kelas}</div></div>
+                                <div><label class="text-gray-400 text-xs">No. HP</label><div class="text-sm text-white">${noHpDisplay}</div></div>
                                 <div><label class="text-gray-400 text-xs">Kategori</label><div class="text-sm text-white">${data.aspirasi.ket_kategori}</div></div>
                                 <div><label class="text-gray-400 text-xs">Lokasi</label><div class="text-sm text-white">${data.aspirasi.lokasi || '-'}</div></div>
                                 <div><label class="text-gray-400 text-xs">Tanggal</label><div class="text-sm text-white">${new Date(data.aspirasi.created_at).toLocaleString('id-ID')}</div></div>

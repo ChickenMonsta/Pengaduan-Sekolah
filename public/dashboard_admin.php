@@ -104,10 +104,10 @@ $filter_tanggal = $_GET['tanggal'] ?? '';
 $search = $_GET['search'] ?? '';
 
 // ==============================================
-// BUILD QUERY
+// BUILD QUERY - DENGAN NO_HP
 // ==============================================
 $sql = "
-    SELECT a.*, s.nama as siswa_nama, s.kelas, k.ket_kategori 
+    SELECT a.*, a.no_hp, s.nama as siswa_nama, s.kelas, k.ket_kategori 
     FROM aspirasi a 
     JOIN siswa s ON a.nis = s.nis 
     JOIN kategori k ON a.id_kategori = k.id_kategori 
@@ -131,8 +131,9 @@ if ($filter_tanggal) {
 }
 
 if ($search) {
-    $sql .= " AND (a.ket LIKE ? OR s.nama LIKE ? OR a.lokasi LIKE ?)";
+    $sql .= " AND (a.ket LIKE ? OR s.nama LIKE ? OR a.lokasi LIKE ? OR a.no_hp LIKE ?)";
     $search_param = "%$search%";
+    $params[] = $search_param;
     $params[] = $search_param;
     $params[] = $search_param;
     $params[] = $search_param;
@@ -177,7 +178,7 @@ $csrf_token = Security::generateCSRFToken();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard - SIPADU</title>
+    <title>Admin Dashboard - Waduh!</title>
     
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -185,9 +186,7 @@ $csrf_token = Security::generateCSRFToken();
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <style>
-        * {
-            font-family: 'Inter', sans-serif;
-        }
+        * { font-family: 'Inter', sans-serif; }
         
         body {
             background: linear-gradient(135deg, #0f0c29 0%, #1a1a3a 100%);
@@ -292,7 +291,7 @@ $csrf_token = Security::generateCSRFToken();
         }
         
         table {
-            min-width: 1000px;
+            min-width: 1100px;
         }
         
         .progress-bar {
@@ -342,6 +341,16 @@ $csrf_token = Security::generateCSRFToken();
         ::-webkit-scrollbar-thumb:hover {
             background: #667eea;
         }
+        
+        .whatsapp-link {
+            color: #25D366;
+            transition: all 0.2s;
+        }
+        
+        .whatsapp-link:hover {
+            color: #128C7E;
+            transform: scale(1.1);
+        }
     </style>
 </head>
 <body>
@@ -356,30 +365,36 @@ $csrf_token = Security::generateCSRFToken();
                 <!-- Logo dan Nama -->
                 <div class="flex items-center space-x-3">
                     <img src="assets/logo.png" 
-                         alt="Logo SIPADU" 
+                         alt="Logo Waduh!" 
                          class="custom-logo"
-                         onerror="this.src='https://placehold.co/35x35/667eea/white?text=S'">
+                         onerror="this.src='https://placehold.co/35x35/667eea/white?text=W'">
                     <div>
-                        <span class="font-bold text-lg text-white">SIPADU Admin</span>
+                        <span class="font-bold text-lg text-white">Waduh! Admin</span>
                         <span class="text-xs text-gray-400 ml-2">Panel Administrator</span>
                     </div>
                 </div>
-
-                <a href="verifikasi_siswa.php" class="px-4 py-2 rounded-xl bg-green-500/20 hover:bg-green-500/30 transition text-sm text-white">
-    <i class="fas fa-user-check"></i> Verifikasi
-</a>
-<a href="kategori.php" class="px-4 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 transition text-sm text-white">
-    <i class="fas fa-tags"></i> Kategori
-</a>
-<a href="kelas.php" class="px-4 py-2 rounded-xl bg-yellow-500/20 hover:bg-yellow-500/30 transition text-sm text-white">
-    <i class="fas fa-building"></i> Kelas
-</a>
+                
+                <!-- Menu Navigasi -->
+                <div class="flex items-center space-x-4 flex-wrap gap-2">
+                    <a href="manajemen_siswa.php" class="px-4 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 transition text-sm text-white">
+                        <i class="fas fa-users"></i> Manajemen Siswa
+                    </a>
+                    <a href="verifikasi_siswa.php" class="px-4 py-2 rounded-xl bg-green-500/20 hover:bg-green-500/30 transition text-sm text-white">
+                        <i class="fas fa-user-check"></i> Verifikasi
+                    </a>
+                    <a href="kategori.php" class="px-4 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 transition text-sm text-white">
+                        <i class="fas fa-tags"></i> Kategori
+                    </a>
+                    <a href="kelas.php" class="px-4 py-2 rounded-xl bg-yellow-500/20 hover:bg-yellow-500/30 transition text-sm text-white">
+                        <i class="fas fa-building"></i> Kelas
+                    </a>
+                </div>
                 
                 <!-- User Info dan Logout -->
                 <div class="flex items-center space-x-4">
                     <div class="text-right hidden md:block">
                         <div class="font-semibold text-sm text-white">
-                            <?= Security::escape($_SESSION['username']) ?>
+                            <?= Security::escape($_SESSION['username'] ?? $_SESSION['fullname'] ?? 'Administrator') ?>
                         </div>
                         <div class="text-xs text-gray-400">Administrator</div>
                     </div>
@@ -515,7 +530,7 @@ $csrf_token = Security::generateCSRFToken();
                 <form method="GET" class="grid md:grid-cols-5 gap-3">
                     <input type="text" 
                            name="search" 
-                           placeholder="Cari siswa/lokasi/deskripsi..." 
+                           placeholder="Cari siswa/lokasi/deskripsi/no HP..." 
                            value="<?= htmlspecialchars($search) ?>" 
                            class="input-field text-sm">
                     
@@ -547,7 +562,7 @@ $csrf_token = Security::generateCSRFToken();
             </div>
             
             <!-- ============================================== -->
-            <!-- TABEL ASPIRASI -->
+            <!-- TABEL ASPIRASI DENGAN NO HP -->
             <!-- ============================================== -->
             <div class="glass-card p-4 table-wrapper">
                 <table class="w-full text-sm">
@@ -557,18 +572,19 @@ $csrf_token = Security::generateCSRFToken();
                             <th class="pb-2">NIS</th>
                             <th class="pb-2">Siswa</th>
                             <th class="pb-2">Kelas</th>
+                            <th class="pb-2">No. HP</th>
                             <th class="pb-2">Kategori</th>
                             <th class="pb-2">Lokasi</th>
                             <th class="pb-2">Deskripsi</th>
                             <th class="pb-2">Status</th>
                             <th class="pb-2">Tanggal</th>
                             <th class="pb-2">Aksi</th>
-                         </tr>
+                        </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($aspirasi_list)): ?>
                             <tr>
-                                <td colspan="10" class="text-center py-8 text-gray-400">
+                                <td colspan="11" class="text-center py-8 text-gray-400">
                                     <i class="fas fa-inbox text-3xl mb-2 block"></i>
                                     Tidak ada data pengaduan
                                 </td>
@@ -580,6 +596,18 @@ $csrf_token = Security::generateCSRFToken();
                                     <td class="py-2 text-white"><?= $a['nis'] ?></td>
                                     <td class="py-2 text-white"><?= Security::escape($a['siswa_nama']) ?></td>
                                     <td class="py-2 text-white"><?= Security::escape($a['kelas']) ?></td>
+                                    <td class="py-2">
+                                        <?php if (!empty($a['no_hp'])): ?>
+                                            <a href="https://wa.me/<?= preg_replace('/[^0-9]/', '', $a['no_hp']) ?>" 
+                                               target="_blank" 
+                                               class="whatsapp-link inline-flex items-center gap-1 text-sm hover:underline"
+                                               title="Chat via WhatsApp">
+                                                <i class="fab fa-whatsapp"></i> <?= Security::escape($a['no_hp']) ?>
+                                            </a>
+                                        <?php else: ?>
+                                            <span class="text-gray-500 text-xs">-</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="py-2 text-white"><?= Security::escape($a['ket_kategori']) ?></td>
                                     <td class="py-2 text-white"><?= Security::escape($a['lokasi'] ?: '-') ?></td>
                                     <td class="py-2 max-w-[200px] truncate text-white" title="<?= Security::escape($a['ket']) ?>">
@@ -721,6 +749,11 @@ $csrf_token = Security::generateCSRFToken();
                     const feedbackText = extractFeedbackText(data.aspirasi.feedback);
                     const feedbackPhoto = extractFeedbackPhoto(data.aspirasi.feedback);
                     
+                    let noHpDisplay = data.aspirasi.no_hp ? 
+                        `<a href="https://wa.me/${data.aspirasi.no_hp.replace(/[^0-9]/g, '')}" target="_blank" class="text-green-400 hover:underline">
+                            <i class="fab fa-whatsapp"></i> ${data.aspirasi.no_hp}
+                        </a>` : '-';
+                    
                     let html = `
                         <div class="space-y-4">
                             <div class="grid md:grid-cols-2 gap-3">
@@ -743,6 +776,10 @@ $csrf_token = Security::generateCSRFToken();
                                 <div>
                                     <label class="text-gray-400 text-xs">Kelas</label>
                                     <div class="text-sm text-white">${data.aspirasi.kelas}</div>
+                                </div>
+                                <div>
+                                    <label class="text-gray-400 text-xs">No. HP</label>
+                                    <div class="text-sm text-white">${noHpDisplay}</div>
                                 </div>
                                 <div>
                                     <label class="text-gray-400 text-xs">Kategori</label>

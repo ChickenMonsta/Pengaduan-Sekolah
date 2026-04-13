@@ -27,8 +27,9 @@ if (!$id) {
 try {
     $db = getDB();
     
+    // PERBAIKAN: no_hp diambil dari tabel aspirasi (a.no_hp)
     $stmt = $db->prepare("
-        SELECT a.id_aspirasi, a.nis, a.lokasi, a.ket, a.foto, a.status, a.feedback, a.created_at,
+        SELECT a.id_aspirasi, a.nis, a.lokasi, a.ket, a.foto, a.status, a.feedback, a.created_at, a.no_hp,
                s.nama as siswa_nama, s.kelas,
                k.ket_kategori
         FROM aspirasi a 
@@ -51,6 +52,7 @@ try {
     $aspirasi['kelas'] = htmlspecialchars($aspirasi['kelas'] ?? '-');
     $aspirasi['ket_kategori'] = htmlspecialchars($aspirasi['ket_kategori'] ?? '-');
     $aspirasi['lokasi'] = htmlspecialchars($aspirasi['lokasi'] ?? '-');
+    $aspirasi['no_hp'] = htmlspecialchars($aspirasi['no_hp'] ?? '');
     
     echo json_encode(['success' => true, 'aspirasi' => $aspirasi]);
     
